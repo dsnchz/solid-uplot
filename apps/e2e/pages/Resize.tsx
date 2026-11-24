@@ -1,7 +1,8 @@
-import { AutoSizer } from "@dschz/solid-auto-sizer";
 import { SolidUplot } from "@dschz/solid-uplot";
 import { type Component, createSignal } from "solid-js";
 import uPlot from "uplot";
+
+import { AutoSizer } from "../components/AutoSizer";
 
 const generateData = (length: number = 20): uPlot.AlignedData => {
   const x = Array.from({ length }, (_, i) => i);
@@ -15,8 +16,8 @@ const CHART_STYLE = {
 } as const;
 
 export const Resize: Component = () => {
-  const [data] = createSignal(generateData());
-  const [shortData] = createSignal(generateData(10));
+  const data = generateData();
+  const shortData = generateData(10);
 
   // Fixed Size controls
   const [fixedWidth, setFixedWidth] = createSignal(400);
@@ -76,7 +77,7 @@ export const Resize: Component = () => {
             </div>
             <div class="overflow-auto border-2 border-dashed border-gray-300 p-4">
               <SolidUplot
-                data={data()}
+                data={data}
                 width={fixedWidth()}
                 height={fixedHeight()}
                 style={CHART_STYLE}
@@ -99,7 +100,7 @@ export const Resize: Component = () => {
             </p>
             <div class="border-2 border-dashed border-blue-300 p-4" style={{ height: "400px" }}>
               <SolidUplot
-                data={data()}
+                data={data}
                 autoResize
                 series={[
                   {},
@@ -167,7 +168,7 @@ export const Resize: Component = () => {
               <AutoSizer>
                 {({ width, height }) => (
                   <SolidUplot
-                    data={data()}
+                    data={data}
                     width={width}
                     height={height}
                     style={CHART_STYLE}
@@ -204,7 +205,7 @@ export const Resize: Component = () => {
               <AutoSizer>
                 {({ width, height }) => (
                   <SolidUplot
-                    data={data()}
+                    data={data}
                     width={width}
                     height={height}
                     series={[
@@ -243,7 +244,7 @@ export const Resize: Component = () => {
             <div data-testid="unconstrained-container">
               <SolidUplot
                 autoResize
-                data={shortData()}
+                data={shortData}
                 series={[{}, { label: "Series", stroke: "#3b82f6", width: 2 }]}
                 scales={{ x: { time: false } }}
                 childrenPlacement="top"
@@ -276,7 +277,7 @@ export const Resize: Component = () => {
             >
               <SolidUplot
                 autoResize
-                data={shortData()}
+                data={shortData}
                 series={[{}, { label: "Series", stroke: "#22c55e", width: 2 }]}
                 scales={{ x: { time: false } }}
                 childrenPlacement="top"

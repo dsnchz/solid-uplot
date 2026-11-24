@@ -1,6 +1,6 @@
 import js from "@eslint/js";
 import simpleImportSort from "eslint-plugin-simple-import-sort";
-import solid from "eslint-plugin-solid/configs/typescript";
+import solid from "eslint-plugin-solid/configs/v2";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
@@ -39,6 +39,7 @@ export default tseslint.config(
       },
     },
     plugins: solid.plugins,
+    settings: solid.settings,
     rules: {
       ...solid.rules,
       "@typescript-eslint/no-non-null-assertion": "off",

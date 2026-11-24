@@ -61,15 +61,17 @@ export const Tooltip: Component = () => {
   const [dialogOpen, setDialogOpen] = createSignal(false);
   let dialogRef: HTMLDialogElement | undefined;
 
-  createEffect(() => {
-    if (dialogRef) {
-      if (dialogOpen()) {
+  createEffect(
+    () => dialogOpen(),
+    (open) => {
+      if (!dialogRef) return;
+      if (open) {
         dialogRef.showModal();
       } else {
         dialogRef.close();
       }
-    }
-  });
+    },
+  );
 
   return (
     <div style={{ padding: "100px 80px" }}>

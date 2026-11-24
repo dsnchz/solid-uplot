@@ -1,5 +1,5 @@
-import { type Component, type JSX, mergeProps, runWithOwner, splitProps } from "solid-js";
-import { render } from "solid-js/web";
+import { type JSX, render } from "@solidjs/web";
+import { type Component, merge, omit, runWithOwner } from "solid-js";
 import uPlot from "uplot";
 
 import type { SolidUplotPluginBus, UplotPluginFactory } from "../createPluginBus";
@@ -86,7 +86,7 @@ export const legend = (
 ): UplotPluginFactory<FocusSeriesPluginMessageBus> => {
   return ({ bus, owner }) => {
     let legendRoot!: HTMLDivElement;
-    let dispose: (() => void) | undefined;
+    let dispose!: () => void;
 
     return {
       hooks: {
@@ -94,7 +94,7 @@ export const legend = (
           const seriesData = getSeriesData(u);
 
           const LegendRoot = () => {
-            const _options = mergeProps(
+            const _options = merge(
               {
                 placement: "top-left" as LegendPlacement,
                 pxOffset: 8,
@@ -104,15 +104,15 @@ export const legend = (
               options,
             );
 
-            const [legendOptions, containerProps] = splitProps(_options, ["placement", "pxOffset"]);
+            const containerProps = omit(_options, "placement", "pxOffset");
 
             const containerStyle = () => {
               const overRect = u.over.getBoundingClientRect();
-              const offset = legendOptions.pxOffset;
+              const offset = _options.pxOffset;
 
               return {
                 position: "absolute" as const,
-                [legendOptions.placement === "top-left" ? "left" : "right"]: `${offset}px`,
+                [_options.placement === "top-left" ? "left" : "right"]: `${offset}px`,
                 top: `${offset}px`,
                 "max-width": `${overRect.width - offset * 2}px`,
                 "max-height": `${overRect.height - offset * 2}px`,
@@ -141,7 +141,7 @@ export const legend = (
           dispose = runWithOwner(owner ?? null, () => render(() => <LegendRoot />, u.over));
         },
         destroy: () => {
-          dispose?.();
+          dispose();
           legendRoot?.remove();
         },
       },

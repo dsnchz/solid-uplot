@@ -1,4 +1,3 @@
-import { A } from "@solidjs/router";
 import { type Component } from "solid-js";
 
 export const Home: Component = () => {
@@ -10,12 +9,12 @@ export const Home: Component = () => {
         time-series data.
       </p>
       <div class="mb-8 flex gap-4">
-        <A
+        <a
           href="/examples"
           class="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
         >
           View Examples
-        </A>
+        </a>
         <a
           href="https://github.com/dsnchz/solid-uplot"
           target="_blank"

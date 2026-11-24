@@ -1,5 +1,5 @@
-import { Route, Router } from "@solidjs/router";
-import { type Component, type ParentProps } from "solid-js";
+import { createRouter } from "@solidjs/router";
+import type { Component } from "solid-js";
 
 import { ChildrenPlacementPlayground } from "./pages/ChildrenPlacement";
 import { DashboardLayoutPage } from "./pages/DashboardLayout";
@@ -14,27 +14,31 @@ import { Streaming } from "./pages/Streaming";
 import { TooltipDialogPage } from "./pages/TooltipDialog";
 import { Sidebar } from "./Sidebar";
 
-const RootLayout: Component<ParentProps> = (props) => (
-  <div class="flex h-screen bg-gray-50">
-    <Sidebar />
-    <main class="flex-1 overflow-auto">{props.children}</main>
-  </div>
-);
+const Router = createRouter({
+  routes: [
+    { path: "/", component: Home },
+    { path: "/examples", component: Examples },
+    { path: "/plugins", component: PluginsPage },
+    { path: "/tooltip-dialog", component: TooltipDialogPage },
+    { path: "/legend-showcase", component: LegendShowcasePage },
+    { path: "/streaming", component: Streaming },
+    { path: "/multi-plot", component: MultiPlotPage },
+    { path: "/children-placement", component: ChildrenPlacementPlayground },
+    { path: "/resize", component: Resize },
+    { path: "/dashboard-layout", component: DashboardLayoutPage },
+    { path: "*", component: ErrorPage },
+  ],
+});
 
 export const App: Component = () => {
   return (
-    <Router root={RootLayout}>
-      <Route path="/" component={Home} />
-      <Route path="/examples" component={Examples} />
-      <Route path="/plugins" component={PluginsPage} />
-      <Route path="/tooltip-dialog" component={TooltipDialogPage} />
-      <Route path="/legend-showcase" component={LegendShowcasePage} />
-      <Route path="/streaming" component={Streaming} />
-      <Route path="/multi-plot" component={MultiPlotPage} />
-      <Route path="/children-placement" component={ChildrenPlacementPlayground} />
-      <Route path="/resize" component={Resize} />
-      <Route path="/dashboard-layout" component={DashboardLayoutPage} />
-      <Route path="*" component={ErrorPage} />
+    <Router>
+      {(props) => (
+        <div class="flex h-screen bg-gray-50">
+          <Sidebar />
+          <main class="flex-1 overflow-auto">{props.children}</main>
+        </div>
+      )}
     </Router>
   );
 };

@@ -1,3 +1,4 @@
+import { flush, reconcile } from "solid-js";
 import type uPlot from "uplot";
 
 import type { SolidUplotPluginBus, VoidStruct } from "./createPluginBus";
@@ -9,18 +10,20 @@ import { type CursorData, getCursorData } from "./utils/getCursorData";
  * Cursor tracking is built into the chart: it is always on, runs before every other plugin,
  * and writes this message to `bus.data.cursor`, so any plugin — built in or your own — can
  * read the cursor position.
+ *
+ * Fields are mutable because Solid 2.0 store setters are draft-first.
  */
 export type CursorPluginMessage = {
   /**
    * The id of the chart the pointer is currently over, or `undefined` when it is over none
    * of the charts sharing this bus.
    */
-  readonly sourceId?: string;
+  sourceId?: string;
   /**
    * Cursor data for each chart on this bus, keyed by chart id. `undefined` when the cursor
    * is not over a data point of that chart.
    */
-  readonly state: {
+  state: {
     [plotId: string]: CursorData | undefined;
   };
 };
@@ -38,46 +41,63 @@ export type CursorPluginMessageBus = {
  * @internal
  */
 export const createCursorPlugin = <T extends VoidStruct>(
-  pluginBus: SolidUplotPluginBus<T>,
+  bus: SolidUplotPluginBus<T>,
 ): uPlot.Plugin => {
-  // Solid 1's path setters can't resolve keys on the generic `T & CursorPluginMessageBus`;
-  // this plugin only touches the cursor slice, so narrow to the base bus type.
-  const bus = pluginBus as unknown as SolidUplotPluginBus;
-
   let pointerEnter: () => void;
   let pointerLeave: () => void;
+
+  // Merge the new cursor data into the existing entry, so a reader of `position.left`
+  // re-runs only when that value moved (a fresh object would re-run every reader).
+  const writeCursorState = (u: uPlot) => {
+    bus.setData((s) => {
+      const next = getCursorData(u);
+      const current = s.cursor.state[u.root.id];
+      if (next && current) reconcile(next, "plotId")(current);
+      else s.cursor.state[u.root.id] = next;
+    });
+  };
 
   return {
     hooks: {
       ready: (u: uPlot) => {
         pointerEnter = () => {
-          bus.setData("cursor", { sourceId: u.root.id });
+          bus.setData((s) => {
+            s.cursor.sourceId = u.root.id;
+          });
         };
 
         pointerLeave = () => {
-          bus.setData("cursor", { sourceId: undefined });
+          bus.setData((s) => {
+            s.cursor.sourceId = undefined;
+          });
         };
 
         u.over.addEventListener("pointerenter", pointerEnter);
         u.over.addEventListener("pointerleave", pointerLeave);
       },
 
+      // uPlot fires a hook for every plugin in one synchronous cascade, while Solid commits
+      // store writes on a microtask. Flushing here makes this chart's cursor state current
+      // for the plugins whose setCursor hooks run after it (it runs first).
       setCursor: (u: uPlot) => {
-        bus.setData("cursor", "state", u.root.id, getCursorData(u));
+        writeCursorState(u);
+        flush();
       },
 
+      // No flush: uPlot fires setData from `u.setData()`, which SolidUplot calls inside an
+      // effect callback, where Solid is already flushing and flush() is a no-op.
       setData: (u: uPlot) => {
-        // Give `cursor.state` a fresh object (merging into `cursor` replaces `state`; a setter
-        // at the `state` path would merge into it). After a data update the cursor index can
-        // be unchanged while the values under it changed, and readers (e.g. a hovered
-        // tooltip) must re-read `u.data`.
-        bus.setData("cursor", (cursor) => ({
-          state: { ...cursor.state, [u.root.id]: getCursorData(u) },
-        }));
+        writeCursorState(u);
       },
 
       destroy: (u: uPlot) => {
-        bus.setData("cursor", "state", u.root.id, undefined);
+        // Chart destruction runs inside Solid's reactive teardown, where store writes are
+        // illegal — defer removing this chart's cursor state until the disposal pass is over.
+        queueMicrotask(() => {
+          bus.setData((s) => {
+            s.cursor.state[u.root.id] = undefined;
+          });
+        });
 
         u.over.removeEventListener("pointerenter", pointerEnter);
         u.over.removeEventListener("pointerleave", pointerLeave);

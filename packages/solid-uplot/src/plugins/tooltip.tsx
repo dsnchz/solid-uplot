@@ -1,5 +1,5 @@
-import { type Component, type JSX, mergeProps, runWithOwner, Show, splitProps } from "solid-js";
-import { render } from "solid-js/web";
+import { type JSX, render } from "@solidjs/web";
+import { type Component, createSignal, merge, omit, runWithOwner, Show } from "solid-js";
 import uPlot from "uplot";
 
 import type { UplotPluginFactory } from "../createPluginBus";
@@ -256,7 +256,15 @@ export const tooltip = (
 ): UplotPluginFactory<FocusSeriesPluginMessageBus> => {
   return ({ bus, owner }) => {
     let tooltipRoot!: HTMLDivElement;
-    let dispose: (() => void) | undefined;
+    let dispose!: () => void;
+
+    // `u.data` is not reactive. Bumped on every chart data update and read through the `u`
+    // prop, so a hovered tooltip re-reads the values under an unchanged cursor index.
+    const [dataRevision, setDataRevision] = createSignal(0);
+    const chart = (u: uPlot) => {
+      dataRevision();
+      return u;
+    };
 
     return {
       hooks: {
@@ -264,7 +272,7 @@ export const tooltip = (
           const seriesData = getSeriesData(u);
 
           const TooltipRoot = () => {
-            const _options = mergeProps(
+            const _options = merge(
               {
                 placement: "top-left" as TooltipCursorPlacement,
                 fixed: false,
@@ -277,11 +285,7 @@ export const tooltip = (
 
             const chartCursorData = () => bus.data.cursor.state[u.root.id];
 
-            const [tooltipOptions, containerProps] = splitProps(_options, [
-              "placement",
-              "fixed",
-              "onPositionCalculated",
-            ]);
+            const containerProps = omit(_options, "placement", "fixed", "onPositionCalculated");
 
             return (
               <Show when={chartCursorData()}>
@@ -299,10 +303,10 @@ export const tooltip = (
                     // For fixed positioning: use viewport coordinates directly
                     // For absolute positioning: convert to container-relative coordinates
                     // (the tooltip is rendered inside u.root, whose parent has position: relative)
-                    const positionedLeft = tooltipOptions.fixed
+                    const positionedLeft = _options.fixed
                       ? cursorViewportLeft
                       : cursorViewportLeft - rootRect.left;
-                    const positionedTop = tooltipOptions.fixed
+                    const positionedTop = _options.fixed
                       ? cursorViewportTop
                       : cursorViewportTop - rootRect.top;
 
@@ -310,12 +314,12 @@ export const tooltip = (
                     // coordinates for edge-detection / overflow flipping.
                     // For fixed: already viewport-relative, so offset is {0, 0}.
                     // For absolute: add rootRect origin to get back to viewport coords.
-                    const rootOffset = tooltipOptions.fixed
+                    const rootOffset = _options.fixed
                       ? { left: 0, top: 0 }
                       : { left: rootRect.left, top: rootRect.top };
 
                     const calculatedPosition = getTooltipPosition(
-                      tooltipOptions.placement,
+                      _options.placement,
                       positionedLeft,
                       positionedTop,
                       tooltipWidth,
@@ -324,11 +328,8 @@ export const tooltip = (
                     );
 
                     // Allow user to override or modify the calculated position
-                    return tooltipOptions.onPositionCalculated
-                      ? tooltipOptions.onPositionCalculated(
-                          calculatedPosition,
-                          tooltipOptions.placement,
-                        )
+                    return _options.onPositionCalculated
+                      ? _options.onPositionCalculated(calculatedPosition, _options.placement)
                       : calculatedPosition;
                   };
 
@@ -340,7 +341,7 @@ export const tooltip = (
                       role="tooltip"
                       aria-label="Chart tooltip"
                       style={{
-                        position: tooltipOptions.fixed ? "fixed" : "absolute",
+                        position: _options.fixed ? "fixed" : "absolute",
                         "z-index": containerProps.zIndex,
                         "pointer-events": "none",
                         left: `${position().left}px`,
@@ -349,7 +350,7 @@ export const tooltip = (
                       }}
                     >
                       <Component
-                        u={u}
+                        u={chart(u)}
                         seriesData={seriesData}
                         cursor={cursor()}
                         focusedSeries={bus.data.focusSeries}
@@ -364,8 +365,11 @@ export const tooltip = (
           // Mount under the chart component's owner so app context reaches the tooltip.
           dispose = runWithOwner(owner ?? null, () => render(() => <TooltipRoot />, u.root));
         },
+        setData: () => {
+          setDataRevision((revision) => revision + 1);
+        },
         destroy: () => {
-          dispose?.();
+          dispose();
           tooltipRoot?.remove();
         },
       },

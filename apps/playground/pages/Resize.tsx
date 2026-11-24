@@ -1,8 +1,9 @@
-import { AutoSizer } from "@dschz/solid-auto-sizer";
 import { SolidUplot } from "@dschz/solid-uplot";
 import { createElementSize } from "@solid-primitives/resize-observer";
 import { type Component, createSignal } from "solid-js";
 import uPlot from "uplot";
+
+import { AutoSizer } from "../components/AutoSizer";
 
 const generateData = (length: number = 20): uPlot.AlignedData => {
   const x = Array.from({ length }, (_, i) => i);
@@ -16,7 +17,7 @@ const CHART_STYLE = {
 } as const;
 
 export const Resize: Component = () => {
-  const [data] = createSignal(generateData());
+  const data = generateData();
 
   // Fixed Size controls
   const [fixedWidth, setFixedWidth] = createSignal(400);
@@ -130,7 +131,7 @@ export const Resize: Component = () => {
 
         <div class="mb-4 overflow-auto border-2 border-dashed border-gray-300 p-4">
           <SolidUplot
-            data={data()}
+            data={data}
             width={fixedWidth()}
             height={fixedHeight()}
             style={CHART_STYLE}
@@ -184,7 +185,7 @@ export const Resize: Component = () => {
             >
               <SolidUplot
                 autoResize
-                data={data()}
+                data={data}
                 style={CHART_STYLE}
                 series={[
                   {},
@@ -227,7 +228,7 @@ export const Resize: Component = () => {
             <div class="mb-4 border-2 border-dashed border-blue-300 p-4">
               <SolidUplot
                 autoResize
-                data={data()}
+                data={data}
                 style={CHART_STYLE}
                 series={[
                   {},
@@ -360,7 +361,7 @@ export const Resize: Component = () => {
               <AutoSizer>
                 {({ width, height }) => (
                   <SolidUplot
-                    data={data()}
+                    data={data}
                     width={width}
                     height={height}
                     style={CHART_STYLE}
@@ -435,9 +436,12 @@ export const Resize: Component = () => {
                 height: `${elementSizeHeight()}px`,
               }}
             >
-              <div ref={elementSizeContainer} style={{ width: "100%", height: "100%" }}>
+              <div
+                ref={(el) => (elementSizeContainer = el)}
+                style={{ width: "100%", height: "100%" }}
+              >
                 <SolidUplot
-                  data={data()}
+                  data={data}
                   width={elementSize.width ?? 0}
                   height={elementSize.height ?? 0}
                   style={CHART_STYLE}
@@ -494,7 +498,7 @@ const size = createElementSize(() => container);
           <AutoSizer>
             {({ width, height }) => (
               <SolidUplot
-                data={data()}
+                data={data}
                 width={width}
                 height={height}
                 series={[

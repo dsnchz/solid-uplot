@@ -1,7 +1,10 @@
-import type { Owner } from "solid-js";
-import { createStore, type SetStoreFunction, type Store } from "solid-js/store";
+import { createStore, type Owner, type Store, type StoreSetter } from "solid-js";
 
 import type { CursorPluginMessageBus } from "./cursor";
+
+/** Exact mirror of solid-js's internal NoFn constraint (not re-exported from solid-js) */
+// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+type NoFn<T> = T extends Function ? never : T;
 
 /**
  * Base constraint for plugin bus data structures.
@@ -11,7 +14,7 @@ export type VoidStruct = Record<string, unknown>;
 
 /**
  * A SolidUplot plugin bus: a Solid store shared by the plugins of one or more charts.
- * `setData` is Solid's store setter: `bus.setData("myPlugin", { value: 1 })`.
+ * `setData` is Solid 2.0's draft setter: `bus.setData((s) => { s.myPlugin = { value: 1 }; })`.
  *
  * Every bus carries the built-in cursor state (`data.cursor`, see {@link CursorPluginMessageBus})
  * on top of `T`.
@@ -20,7 +23,7 @@ export type VoidStruct = Record<string, unknown>;
  */
 export type SolidUplotPluginBus<T extends VoidStruct = VoidStruct> = {
   readonly data: Store<T & CursorPluginMessageBus>;
-  readonly setData: SetStoreFunction<T & CursorPluginMessageBus>;
+  readonly setData: StoreSetter<T & CursorPluginMessageBus>;
 };
 
 /**
@@ -50,10 +53,12 @@ export type SolidUplotPluginBus<T extends VoidStruct = VoidStruct> = {
 export const createPluginBus = <T extends VoidStruct = VoidStruct>(
   initialData: Omit<T, keyof CursorPluginMessageBus> & Partial<CursorPluginMessageBus> = {} as T,
 ): SolidUplotPluginBus<T> => {
+  // T extends VoidStruct so it can never itself be a function; TS just cannot
+  // prove that for a bare generic, hence the NoFn cast.
   const [data, setData] = createStore<T & CursorPluginMessageBus>({
     cursor: { state: {} },
     ...initialData,
-  } as T & CursorPluginMessageBus);
+  } as NoFn<T & CursorPluginMessageBus>);
   return { data, setData };
 };
 
@@ -71,7 +76,7 @@ export type UplotPluginFactoryContext<T extends VoidStruct = VoidStruct> = {
   /**
    * The reactive owner of the `SolidUplot` component. Mount a plugin's Solid UI under it —
    * `runWithOwner(owner ?? null, () => render(() => <Ui />, u.over))` — so the UI sees the
-   * app's context (`useContext`).
+   * app's context (`useContext`) and is disposed with the chart's component.
    */
   readonly owner?: Owner | null;
 };
@@ -116,8 +121,10 @@ export type UplotPluginFactoryContext<T extends VoidStruct = VoidStruct> = {
  *   return ({ bus }) => ({
  *     hooks: {
  *       ready: (u) => {
- *         // Initialize plugin state
- *         bus.setData("myPlugin", { value: 0, timestamp: Date.now() });
+ *         // Initialize plugin state (Solid 2.0 stores use draft-first setters)
+ *         bus.setData((s) => {
+ *           s.myPlugin = { value: 0, timestamp: Date.now() };
+ *         });
  *       },
  *       setCursor: (u) => {
  *         // The built-in cursor state is always there
@@ -125,7 +132,13 @@ export type UplotPluginFactoryContext<T extends VoidStruct = VoidStruct> = {
  *         if (cursor) console.log(cursor.xValue);
  *       },
  *       destroy: (u) => {
- *         bus.setData("myPlugin", undefined);
+ *         // Bus writes in destroy hooks run on Solid's disposal path when the
+ *         // chart unmounts — defer them out of the reactive teardown scope.
+ *         queueMicrotask(() => {
+ *           bus.setData((s) => {
+ *             delete s.myPlugin;
+ *           });
+ *         });
  *       },
  *     },
  *   });

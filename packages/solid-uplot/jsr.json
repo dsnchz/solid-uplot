@@ -11,13 +11,15 @@
     "lib": ["dom", "dom.iterable", "esnext"]
   },
   "imports": {
-    "solid-js": "npm:solid-js@^1.6.0",
-    "solid-js/*": "npm:solid-js@^1.6.0/*",
+    "solid-js": "npm:solid-js@^2.0.0",
+    "solid-js/*": "npm:solid-js@^2.0.0/*",
+    "@solidjs/web": "npm:@solidjs/web@^2.0.0",
+    "@solidjs/web/*": "npm:@solidjs/web@^2.0.0/*",
     "uplot": "npm:uplot@^1.6.32",
     "uplot/*": "npm:uplot@^1.6.32/*"
   },
   "publish": {
-    "include": ["LICENSE", "README.md", "CHANGELOG.md", "dist/jsr/**"],
+    "include": ["LICENSE", "README.md", "CHANGELOG.md", "llms.txt", "dist/jsr/**"],
     "exclude": ["!dist"]
   }
 }

@@ -1,4 +1,3 @@
-import { A } from "@solidjs/router";
 import { type Component, createSignal, For } from "solid-js";
 
 type NavItem = {
@@ -33,9 +32,10 @@ export const Sidebar: Component = () => {
 
   return (
     <aside
-      class={`bg-white border-r border-gray-200 transition-all duration-300 ${
-        isCollapsed() ? "w-16" : "w-64"
-      }`}
+      class={[
+        "bg-white border-r border-gray-200 transition-all duration-300",
+        isCollapsed() ? "w-16" : "w-64",
+      ]}
     >
       <div class="flex h-full flex-col">
         {/* Header */}
@@ -57,9 +57,9 @@ export const Sidebar: Component = () => {
             </button>
           ) : (
             <>
-              <A href="/" class="text-xl font-bold text-gray-900">
+              <a href="/" class="text-xl font-bold text-gray-900">
                 SolidUplot
-              </A>
+              </a>
               <button
                 onClick={() => setIsCollapsed(true)}
                 class="ml-auto rounded-md p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
@@ -79,22 +79,21 @@ export const Sidebar: Component = () => {
         </div>
 
         {/* Navigation */}
-        <nav class={`flex-1 overflow-y-auto py-4 ${isCollapsed() ? "px-2" : "px-4"}`}>
+        <nav class={["flex-1 overflow-y-auto py-4", isCollapsed() ? "px-2" : "px-4"]}>
           <ul class={isCollapsed() ? "space-y-1" : "space-y-2"}>
             <For each={navItems}>
               {(item) => (
                 <li>
-                  <A
+                  <a
                     href={item.href}
-                    class={`group flex items-center rounded-md text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 ${
-                      isCollapsed() ? "px-2 py-2 justify-center" : "px-3 py-2"
-                    }`}
-                    activeClass="bg-blue-50 text-blue-700 hover:bg-blue-50 hover:text-blue-700"
-                    end={item.href === "/"}
+                    class={[
+                      "group flex items-center rounded-md text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 data-active:bg-blue-50 data-active:text-blue-700 data-active:hover:bg-blue-50 data-active:hover:text-blue-700",
+                      isCollapsed() ? "px-2 py-2 justify-center" : "px-3 py-2",
+                    ]}
                     title={isCollapsed() ? item.label : undefined}
                   >
                     <div
-                      class={`transition-all duration-300 ${isCollapsed() ? "mx-auto" : "mr-3"}`}
+                      class={["transition-all duration-300", isCollapsed() ? "mx-auto" : "mr-3"]}
                     >
                       {/* Icon based on the page */}
                       {item.href === "/" && (
@@ -199,16 +198,17 @@ export const Sidebar: Component = () => {
                       )}
                     </div>
                     <div
-                      class={`transition-all duration-300 ${
-                        isCollapsed() ? "w-0 opacity-0" : "w-auto opacity-100"
-                      } overflow-hidden`}
+                      class={[
+                        "transition-all duration-300 overflow-hidden",
+                        isCollapsed() ? "w-0 opacity-0" : "w-auto opacity-100",
+                      ]}
                     >
                       <div class="font-medium">{item.label}</div>
                       {item.description && (
                         <div class="text-xs text-gray-500">{item.description}</div>
                       )}
                     </div>
-                  </A>
+                  </a>
                 </li>
               )}
             </For>
@@ -216,17 +216,18 @@ export const Sidebar: Component = () => {
         </nav>
 
         {/* Footer */}
-        <div class={`border-t border-gray-200 ${isCollapsed() ? "p-2" : "p-4"}`}>
+        <div class={["border-t border-gray-200", isCollapsed() ? "p-2" : "p-4"]}>
           <a
             href="https://github.com/dsnchz/solid-uplot"
             target="_blank"
             rel="noopener noreferrer"
-            class={`group flex items-center rounded-md text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 ${
-              isCollapsed() ? "px-2 py-2 justify-center" : "px-3 py-2"
-            }`}
+            class={[
+              "group flex items-center rounded-md text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900",
+              isCollapsed() ? "px-2 py-2 justify-center" : "px-3 py-2",
+            ]}
             title={isCollapsed() ? "GitHub Repository" : undefined}
           >
-            <div class={`transition-all duration-300 ${isCollapsed() ? "mx-auto" : "mr-3"}`}>
+            <div class={["transition-all duration-300", isCollapsed() ? "mx-auto" : "mr-3"]}>
               <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
                 <path
                   fill-rule="evenodd"
@@ -236,9 +237,10 @@ export const Sidebar: Component = () => {
               </svg>
             </div>
             <div
-              class={`transition-all duration-300 ${
-                isCollapsed() ? "w-0 opacity-0" : "w-auto opacity-100"
-              } overflow-hidden`}
+              class={[
+                "transition-all duration-300 overflow-hidden",
+                isCollapsed() ? "w-0 opacity-0" : "w-auto opacity-100",
+              ]}
             >
               <div class="font-medium">GitHub</div>
               <div class="text-xs text-gray-500">View source code</div>

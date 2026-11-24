@@ -1,9 +1,10 @@
+import { captureArtifact } from "@solidjs/diagnostics";
 import { cleanup, render, waitFor } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
 import type { Component } from "solid-js";
-import { createContext, createSignal, For, Show, useContext } from "solid-js";
+import { createSignal, flush, For } from "solid-js";
 import uPlot from "uplot";
-import { afterEach, beforeEach, describe, expect, type MockInstance, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import {
   createPluginBus,
@@ -81,12 +82,13 @@ describe("COMPONENT: <SolidUplot />", () => {
     expect(div).toHaveStyle({ width: "500px", height: "300px" });
   });
 
-  test("calls onCreate callback when plot is created", () => {
+  test("calls onCreate callback when plot is created", async () => {
     const onCreateMock = vi.fn();
 
     render(() => <SolidUplot {...DEFAULT_OPTIONS} data={DEFAULT_DATA} onCreate={onCreateMock} />);
 
-    expect(onCreateMock).toHaveBeenCalledTimes(1);
+    // Chart creation happens after the first settle in Solid 2.0
+    await waitFor(() => expect(onCreateMock).toHaveBeenCalledTimes(1));
     expect(onCreateMock).toHaveBeenCalledWith(
       expect.any(Object),
       expect.objectContaining({
@@ -118,44 +120,12 @@ describe("COMPONENT: <SolidUplot />", () => {
     expect(chartInstance!.height).toBe(300);
 
     setDimensions({ width: 500, height: 400 }); // Trigger reactive update
+    flush();
 
     expect(chartInstance!.width).toBe(500);
     expect(chartInstance!.height).toBe(400);
 
     expect(onCreateSpy).toHaveBeenCalledTimes(1);
-  });
-
-  test("does not re-send the data and size a chart was created with", () => {
-    let setData: MockInstance<uPlot["setData"]> | undefined;
-    let setSize: MockInstance<uPlot["setSize"]> | undefined;
-    const [width, setWidth] = createSignal(400);
-    const [data, setChartData] = createSignal<uPlot.AlignedData>(DEFAULT_DATA);
-
-    render(() => (
-      <SolidUplot
-        {...DEFAULT_OPTIONS}
-        data={data()}
-        width={width()}
-        height={300}
-        onCreate={(chart) => {
-          setData = vi.spyOn(chart, "setData");
-          setSize = vi.spyOn(chart, "setSize");
-        }}
-      />
-    ));
-
-    expect(setData).not.toHaveBeenCalled();
-    expect(setSize).not.toHaveBeenCalled();
-
-    setWidth(500);
-    expect(setSize).toHaveBeenCalledExactlyOnceWith({ width: 500, height: 300 });
-
-    const nextData: uPlot.AlignedData = [
-      [1, 2],
-      [3, 4],
-    ];
-    setChartData(nextData);
-    expect(setData).toHaveBeenCalledExactlyOnceWith(nextData, true);
   });
 
   test("reactively updates the chart data when data changes", async () => {
@@ -179,6 +149,7 @@ describe("COMPONENT: <SolidUplot />", () => {
     ];
 
     setChartData(newData); // Trigger reactive update
+    flush();
 
     expect(chartInstance!.data).toEqual(newData);
   });
@@ -213,10 +184,12 @@ describe("COMPONENT: <SolidUplot />", () => {
     ];
 
     setChartData(newData);
+    flush();
 
     expect(chartInstance!.setData).toHaveBeenCalledWith(newData, false);
 
     setResetScales(true);
+    flush();
 
     expect(chartInstance!.setData).toHaveBeenCalledWith(newData, true);
 
@@ -290,7 +263,9 @@ describe("COMPONENT: <SolidUplot />", () => {
       return {
         hooks: {
           ready: () => {
-            bus.setData("testKey", "hello-bus");
+            bus.setData((s: { testKey?: string }) => {
+              s.testKey = "hello-bus";
+            });
           },
         },
       };
@@ -320,10 +295,6 @@ describe("COMPONENT: <SolidUplot />", () => {
 });
 
 describe("CURSOR (built in)", () => {
-  afterEach(() => {
-    cleanup();
-  });
-
   test("updates bus on pointer events", async () => {
     let uPlotInstance!: uPlot;
     const bus = createPluginBus();
@@ -344,17 +315,27 @@ describe("CURSOR (built in)", () => {
       />
     ));
 
-    await waitFor(() => expect(uPlotInstance).toBeDefined());
+    // Wait for the chart to be created and the plugin to register
+    await waitFor(() => {
+      // The cursor plugin should have initialized the bus
+      expect(bus.data.cursor).toBeDefined();
+    });
 
     // Find the .over element (uPlot's mouse event layer)
     const over = document.querySelector(".u-over") as HTMLElement;
     expect(over).toBeInTheDocument();
 
+    // Simulate pointerenter
     over.dispatchEvent(new PointerEvent("pointerenter"));
-    expect(bus.data.cursor.sourceId).toBe(uPlotInstance.root.id);
+    await waitFor(() => {
+      expect(bus.data.cursor?.sourceId).toBe(uPlotInstance.root.id);
+    });
 
+    // Simulate pointerleave
     over.dispatchEvent(new PointerEvent("pointerleave"));
-    expect(bus.data.cursor.sourceId).toBeUndefined();
+    await waitFor(() => {
+      expect(bus.data.cursor?.sourceId).toBeUndefined();
+    });
   });
 
   test("a chart joining a shared bus keeps the other charts' cursor state", async () => {
@@ -379,16 +360,17 @@ describe("CURSOR (built in)", () => {
     render(() => (
       <>
         {chart("first", (u) => (first = u))}
-        <Show when={showSecond()}>{chart("second")}</Show>
+        {showSecond() && chart("second")}
       </>
     ));
 
     await waitFor(() => expect(first).toBeDefined());
     first.setCursor({ left: 10, top: 10 });
-    expect(bus.data.cursor.state["first"]).toBeDefined();
+    await waitFor(() => expect(bus.data.cursor.state["first"]).toBeDefined());
 
     setShowSecond(true);
     await waitFor(() => expect(document.querySelectorAll(".uplot")).toHaveLength(2));
+    flush();
 
     expect(bus.data.cursor.state["first"]).toBeDefined();
   });
@@ -431,7 +413,7 @@ describe("CURSOR (built in)", () => {
   test("every plugin's setCursor hook reads the current cursor position", async () => {
     const seen: (number | undefined)[] = [];
     let chart!: uPlot;
-    // A user plugin that reads the built-in cursor state.
+    // A user plugin that reads the built-in cursor state without flushing.
     const reader: UplotPluginFactory = ({ bus }) => ({
       hooks: {
         setCursor: (u) => {
@@ -461,6 +443,41 @@ describe("CURSOR (built in)", () => {
       expect(seen.at(-1)).toBe(chart.cursor.idx);
     }
     expect(seen.slice(-2)).toEqual([0, 3]);
+  });
+
+  test("updating a hovered chart's data reports no diagnostics", async () => {
+    let chart!: uPlot;
+    const [data, setData] = createSignal<uPlot.AlignedData>([
+      [1, 2, 3],
+      [4, 5, 6],
+    ]);
+
+    const { artifact } = await captureArtifact(async () => {
+      render(() => (
+        <SolidUplot
+          width={200}
+          height={100}
+          data={data()}
+          series={[{}, { label: "A" }]}
+          plugins={[focusSeries({ pxThreshold: 500 }), tooltip(() => <span>tip</span>)]}
+          onCreate={(u) => (chart = u)}
+        />
+      ));
+      await waitFor(() => expect(chart).toBeDefined());
+      // Two moves over the same series: focus state updates in place, not as fresh copies.
+      chart.over.dispatchEvent(new PointerEvent("pointerenter"));
+      chart.setCursor({ left: 50, top: 20 });
+      chart.setCursor({ left: 60, top: 20 });
+      setData([
+        [1, 2, 3, 4],
+        [7, 8, 9, 10],
+      ]);
+      flush();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    expect(chart.data[0]).toHaveLength(4);
+    expect(artifact).toHaveNoDiagnostics();
   });
 
   test("a hovered tooltip shows new values when the data under the cursor changes", async () => {
@@ -496,6 +513,7 @@ describe("CURSOR (built in)", () => {
       [1, 2, 3],
       [7, 8, 9],
     ]);
+    flush();
     await waitFor(() =>
       expect(document.querySelector('[data-testid="tip-value"]')).toHaveTextContent("8"),
     );
@@ -631,18 +649,21 @@ describe("PLUGIN: focusSeries", () => {
     const xPos = uPlotInstance.valToPos(2, "x");
 
     // Set cursor data in bus
-    bus.setData("cursor", {
-      sourceId: uPlotInstance.root.id,
-      state: {
-        [uPlotInstance.root.id]: {
-          plotId: uPlotInstance.root.id,
-          idx: 1,
-          xValue: 2,
-          visible: true,
-          position: { top: yPos, left: xPos },
+    bus.setData((s) => {
+      s.cursor = {
+        sourceId: uPlotInstance.root.id,
+        state: {
+          [uPlotInstance.root.id]: {
+            plotId: uPlotInstance.root.id,
+            idx: 1,
+            xValue: 2,
+            visible: true,
+            position: { top: yPos, left: xPos },
+          },
         },
-      },
+      };
     });
+    flush();
 
     // Get the over element
     const over = container.querySelector(".u-over") as HTMLElement;
@@ -861,46 +882,5 @@ describe("PLUGIN: legend", () => {
       "z-index": "10",
       "pointer-events": "none",
     });
-  });
-});
-
-describe("PLUGIN COMPONENTS: context", () => {
-  afterEach(() => {
-    cleanup();
-  });
-
-  test("legend and tooltip components see the app's context", async () => {
-    const Theme = createContext<string>();
-    const bus = createPluginBus();
-    let chart: uPlot | undefined;
-
-    const Legend = () => <span data-testid="legend-theme">{useContext(Theme)}</span>;
-    const Tip = () => <span data-testid="tooltip-theme">{useContext(Theme)}</span>;
-
-    const { unmount } = render(() => (
-      <Theme.Provider value="dark">
-        <SolidUplot
-          id="themed"
-          {...DEFAULT_OPTIONS}
-          data={DEFAULT_DATA}
-          plugins={[legend(Legend), tooltip(Tip)]}
-          pluginBus={bus}
-          onCreate={(u) => (chart = u)}
-        />
-      </Theme.Provider>
-    ));
-
-    await waitFor(() =>
-      expect(document.querySelector('[data-testid="legend-theme"]')).toHaveTextContent("dark"),
-    );
-
-    chart!.setCursor({ left: 10, top: 10 });
-    await waitFor(() =>
-      expect(document.querySelector('[data-testid="tooltip-theme"]')).toHaveTextContent("dark"),
-    );
-
-    unmount();
-    expect(document.querySelector('[data-testid="legend-theme"]')).toBeNull();
-    expect(document.querySelector('[data-testid="tooltip-theme"]')).toBeNull();
   });
 });

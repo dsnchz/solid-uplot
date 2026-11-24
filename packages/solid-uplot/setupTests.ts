@@ -1,3 +1,4 @@
+import "@solidjs/diagnostics/vitest";
 import "@testing-library/jest-dom/vitest";
 import "@wessberg/pointer-events";
 

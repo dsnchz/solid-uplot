@@ -1,4 +1,4 @@
-import { createEffect, createRoot } from "solid-js";
+import { createEffect, createRoot, reconcile, snapshot } from "solid-js";
 
 import type { UplotPluginFactory } from "../createPluginBus";
 import type { CursorPluginMessage } from "../cursor";
@@ -65,19 +65,26 @@ type SeriesByZeroIndex = {
  */
 export type SeriesFocusTarget = SeriesByLabel | SeriesByIndex | SeriesByZeroIndex;
 
+/** Identity of a focus target, so `reconcile` can match targets across updates. */
+const focusTargetKey = (target: SeriesFocusTarget) =>
+  target.label ?? `index:${target.index ?? `zero:${target.zeroIndex}`}`;
+
 /**
  * Message structure for focus series plugin communication via the plugin bus.
+ *
+ * Fields are mutable because Solid 2.0 store setters are draft-first:
+ * plugins update this message by mutating the draft in `bus.setData`.
  */
 export type FocusSeriesPluginMessage = {
   /**
    * The id of the source that triggered the focus series event.
    */
-  readonly sourceId: string;
+  sourceId: string;
 
   /**
    * The list of target series to focus.
    */
-  readonly targets: SeriesFocusTarget[];
+  targets: SeriesFocusTarget[];
 };
 
 /**
@@ -233,7 +240,9 @@ export const focusSeries = (
       hooks: {
         ready: (u) => {
           pointerLeave = () => {
-            bus.setData("focusSeries", undefined);
+            bus.setData((s) => {
+              s.focusSeries = undefined;
+            });
           };
 
           /**
@@ -259,28 +268,40 @@ export const focusSeries = (
           u.over.addEventListener("pointerleave", pointerLeave);
 
           dispose = createRoot((dispose) => {
-            createEffect(() => {
-              const cursor = bus.data.cursor;
-              const focusSeries = bus.data.focusSeries;
+            createEffect(
+              () => {
+                // Compute phase: every reactive read happens here, and the
+                // apply phase below receives plain (snapshotted) values.
+                const cursor = bus.data.cursor;
+                const focusSeries = bus.data.focusSeries;
 
-              const isNotSourceChart = cursor.sourceId !== u.root.id;
-              const userRedrawCondition =
-                options.shouldRedrawOnBusUpdate?.({ u, cursor, focusSeries }) ?? true;
+                const isNotSourceChart = cursor.sourceId !== u.root.id;
+                const userRedrawCondition =
+                  options.shouldRedrawOnBusUpdate?.({ u, cursor, focusSeries }) ?? true;
 
-              if (isNotSourceChart && userRedrawCondition) {
+                return {
+                  shouldRedraw: isNotSourceChart && userRedrawCondition,
+                  focusTargets: focusSeries ? snapshot(focusSeries).targets : undefined,
+                };
+              },
+              (current) => {
+                if (!current.shouldRedraw) return;
+
                 seriesFocusRedraw(u, {
                   unfocusedAlpha,
                   focusedAlpha,
                   rebuildPaths,
-                  focusTargets: focusSeries?.targets,
+                  focusTargets: current.focusTargets,
                 });
-              }
-            });
+              },
+            );
 
             return dispose;
           });
         },
         setCursor: (u) => {
+          // The built-in cursor plugin runs first and flushes its write, so this read
+          // is current for this hook cascade.
           const cursor = bus.data.cursor;
           const chartCursor = cursor.state[u.root.id];
 
@@ -315,9 +336,11 @@ export const focusSeries = (
             focusTargets,
           });
 
-          bus.setData("focusSeries", {
-            sourceId: u.root.id,
-            targets: focusTargets,
+          // Merge into the existing message so readers re-run only for what moved.
+          bus.setData((s) => {
+            const next = { sourceId: u.root.id, targets: focusTargets };
+            if (s.focusSeries) reconcile(next, focusTargetKey)(s.focusSeries);
+            else s.focusSeries = next;
           });
         },
         destroy: (u: uPlot) => {

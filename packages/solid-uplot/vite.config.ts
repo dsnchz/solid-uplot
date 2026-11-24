@@ -1,4 +1,4 @@
-import solidPlugin from "vite-plugin-solid";
+import solidPlugin from "@solidjs/vite-plugin";
 import { configDefaults, defineConfig } from "vitest/config";
 
 const TEST_EXCLUDES = [...configDefaults.exclude, "src/index.tsx"];
@@ -17,7 +17,7 @@ export default defineConfig({
       formats: ["es"],
     },
     rollupOptions: {
-      external: [/^solid-js/, /^uplot/],
+      external: [/^solid-js/, /^@solidjs\//, /^uplot/],
     },
   },
   resolve: {
@@ -34,10 +34,10 @@ export default defineConfig({
       // Floor at the current coverage, so CI (which runs test:cov) fails on regressions.
       // Raise these as coverage improves.
       thresholds: {
-        lines: 90,
-        functions: 92,
-        statements: 88,
-        branches: 64,
+        lines: 91,
+        functions: 91,
+        statements: 90,
+        branches: 72,
       },
     },
   },

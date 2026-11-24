@@ -1,4 +1,3 @@
-import { A } from "@solidjs/router";
 import { type Component, For } from "solid-js";
 
 const testPages = [
@@ -13,9 +12,9 @@ export const Home: Component = () => {
       <div style={{ display: "flex", "flex-direction": "column", gap: "0.5rem" }}>
         <For each={testPages}>
           {(page) => (
-            <A href={page.href} style={{ color: "#3b82f6" }}>
+            <a href={page.href} style={{ color: "#3b82f6" }}>
               {page.label}
-            </A>
+            </a>
           )}
         </For>
       </div>

@@ -1,0 +1,197 @@
+# @dschz/solid-uplot — agent cheatsheet
+
+SolidJS 2.0 wrapper for uPlot (fast canvas time-series charts) with a typed plugin bus for
+cross-plugin and cross-chart coordination. Solid 2.0 only: solid-js@^2.0.0 with @solidjs/web on
+the same version. The 0.6.x line is the Solid 1.x release.
+
+```bash
+npm install @dschz/solid-uplot uplot solid-js @solidjs/web
+```
+
+- tsconfig: `"jsx": "preserve"`, `"jsxImportSource": "@solidjs/web"`.
+- uPlot's stylesheet is imported by the component; no CSS import needed.
+
+```tsx
+import { SolidUplot } from "@dschz/solid-uplot";
+
+const App = () => (
+  <SolidUplot
+    width={600}
+    height={300}
+    series={[{}, { label: "CPU", stroke: "#3b82f6" }]}
+    scales={{ x: { time: false } }}
+    data={[
+      [1, 2, 3, 4],
+      [12, 18, 9, 24],
+    ]}
+  />
+);
+```
+
+## Entry points
+
+- `@dschz/solid-uplot`: `SolidUplot`, `createPluginBus`; types `SolidUplotProps`,
+  `SolidUplotOptions`, `SolidUplotPlugin`, `ChildrenPlacement`, `OnCreateMeta`,
+  `OnCursorMoveParams`, `SolidUplotPluginBus`, `UplotPluginFactory`, `UplotPluginFactoryContext`,
+  `CursorPluginMessage`, `CursorPluginMessageBus`.
+- `@dschz/solid-uplot/plugins`: `focusSeries`, `tooltip`, `legend`; types
+  `FocusSeriesPluginMessage(Bus)`, `FocusSeriesPluginOptions`, `SeriesFocusTarget`,
+  `TooltipProps`, `TooltipPluginOptions`, `TooltipCursorPlacement`, `LegendProps`,
+  `LegendPluginOptions`, `LegendPlacement`. There is no `cursor()` plugin: cursor tracking is
+  built into every chart.
+- `@dschz/solid-uplot/utils`: `getSeriesData(u, options?)`, `getCursorData(u)`,
+  `getColorString(fillOrStroke, fallback?)`, `getNewCalendarDayIndices(u)`; types `SeriesDatum`,
+  `CursorData`, `GetSeriesDataOptions`.
+- All three entry points are also published on JSR.
+
+## Props
+
+- Every `uPlot.Options` key except `plugins`, `width`, `height`, `data` is a prop (`series`,
+  `axes`, `scales`, `cursor`, `legend`, `title`, `id`, ...).
+- `data`: `uPlot.AlignedData` (`[xValues, ...ySeries]`). Default `[]`.
+- `width` / `height`: pixels, defaults 600 / 300. Ignored when `autoResize` is on.
+- `autoResize` (default false): a ResizeObserver makes the chart fill its container. The container
+  MUST have a real size (explicit height, flex or grid). A 0px-high container logs a dev warning.
+- `resetScales` (default true): passed to `u.setData(data, resetScales)` on data updates.
+- `plugins`: uPlot plugins and/or plugin factories (see below). `pluginBus` (optional): a
+  `createPluginBus()` instance; omit it and the chart uses its own bus.
+- `onCreate(u, { seriesData })`: fires after each chart creation (also after a recreate).
+- `onCursorMove({ u, cursor, seriesData })`: fires on uPlot's `setCursor` hook.
+- `children` render inside the wrapper; `childrenPlacement` `"top"` (default) or `"bottom"`.
+- `class`, `style` (no `position`), `ref` apply to the outer wrapper `div.solid-uplot`.
+- uPlot's built-in legend is off by default (`legend: { show: false }`); use the `legend` plugin or
+  pass `legend={{ show: true }}`.
+- `undefined` is a real value in Solid 2.0 `merge`: `width={undefined}` overrides the 600 default.
+
+DOM: `div.solid-uplot` (flex column) > children + `div.solid-uplot-chart` > `div.uplot`.
+
+## What updates vs. what recreates
+
+- `data` change → `u.setData(data, resetScales)` on the live chart.
+- `width` / `height` change → `u.setSize(...)` (only when `autoResize` is off).
+- Any other option (`series`, `axes`, `scales`, `cursor`, `plugins`, `pluginBus`, `autoResize`,
+  `onCursorMove`, ...) → the chart is destroyed and recreated; `onCreate` fires again.
+- Changes are detected by identity. Hand a NEW array to update `data`; mutating the array you passed
+  is invisible. Keep option objects stable (`createMemo` / module constants) or every re-render of
+  the parent expression recreates the chart.
+- The chart is created after the component mounts and settles, never synchronously during render.
+  In tests, `await waitFor(...)` on `onCreate`; call `flush()` after setting a signal before
+  asserting synchronously.
+
+## Async props
+
+Pass a pending async value straight in; no `<Loading>` boundary is needed:
+
+```tsx
+const data = createMemo(() => fetchSeries(range())); // returns a Promise
+<SolidUplot series={series} data={data()} />;
+```
+
+- `data`: the chart is created right away with empty data and draws the data when it lands.
+  A refetch (e.g. `range()` changed) keeps the previous data on screen until the new data
+  arrives; `isPending(() => data())` is true meanwhile, for your own "updating" indicator.
+- Chart options (`series`, `axes`, `scales`, ...): the chart is not created until every option
+  has loaded, then created once. A later refetch recreates it when the new value lands.
+- `width` / `height`: the defaults are used until they load.
+- The chart never suspends a surrounding `<Loading>`. To show a placeholder until the first data
+  lands, read the value yourself under a boundary:
+  `<Loading fallback={<Spinner />}><Show when={data()}>{(d) => <SolidUplot data={d()} ... />}</Show></Loading>`.
+- Don't gate the chart on `isPending` (`<Show when={!isPending(() => data())}>`): that unmounts
+  it on every refetch and builds a new chart when the data lands. Render the "updating" indicator
+  next to the chart instead.
+- Presentational props rendered as JSX (`class`, `style`, `children`) follow normal Solid rules:
+  a pending value there suspends to the nearest `<Loading>`.
+
+## Plugin bus and built-in cursor tracking
+
+```tsx
+import { SolidUplot } from "@dschz/solid-uplot";
+import { focusSeries, tooltip, type TooltipProps } from "@dschz/solid-uplot/plugins";
+
+const Tip = (props: TooltipProps) => <div>x = {props.cursor.xValue}</div>;
+
+// One chart: no bus, no cursor plugin
+<SolidUplot series={series} data={data()} plugins={[focusSeries({ pxThreshold: 10 }), tooltip(Tip)]} />;
+```
+
+- Cursor tracking is the core primitive: `SolidUplot` installs it on every chart, before any other
+  plugin. It writes `bus.data.cursor = { sourceId, state: { [plotId]: CursorData | undefined } }`.
+  `bus.data.cursor` is always defined, and inside any plugin's `setCursor` hook it already holds
+  the position for that event (no `flush()` needed). Never pass a `cursor()` plugin: it does not
+  exist.
+- Every chart has a bus: the `pluginBus` prop or its own. Pass a shared bus to coordinate
+  tooltips and focus across charts (each with its own `id`) or to read/write it from outside
+  components; uPlot's `cursor: { sync: { key } }` syncs the cursor itself.
+
+```tsx
+import { createPluginBus } from "@dschz/solid-uplot";
+import type { FocusSeriesPluginMessageBus } from "@dschz/solid-uplot/plugins";
+
+const bus = createPluginBus<FocusSeriesPluginMessageBus>(); // cursor state is built in
+<SolidUplot id="cpu" pluginBus={bus} plugins={[focusSeries(), tooltip(Tip)]} ... />;
+<SolidUplot id="mem" pluginBus={bus} plugins={[focusSeries(), tooltip(Tip)]} ... />;
+```
+
+- `createPluginBus<T>(initial?)` returns `{ data, setData }`: a Solid store typed
+  `T & CursorPluginMessageBus`, seeded with `cursor: { state: {} }`. `setData` is the Solid 2.0
+  draft setter: `bus.setData((s) => { s.focusSeries = { sourceId, targets }; })`. The 1.x path
+  form `setData("focusSeries", ...)` does not exist. Compose your message types with `&`; never
+  add `CursorPluginMessageBus`, it is always included.
+- `focusSeries(options)`: dims series away from the cursor and mirrors focus to other charts on
+  the bus. Options: `pxThreshold` (5), `unfocusedAlpha` (0.1), `focusedAlpha` (1), `rebuildPaths`
+  (false), `shouldRedrawOnBusUpdate({ u, cursor, focusSeries })`.
+- `tooltip(Component, options)`: renders `Component` with `{ u, cursor, seriesData,
+  focusedSeries }` while the cursor is over the chart. Options: `placement`
+  (`"top-left"` default, `"top-right"`, `"bottom-left"`, `"bottom-right"`), `fixed` (use inside
+  dialogs/modals), `id`, `class`, `style`, `zIndex` (20), `onPositionCalculated(pos, placement)`.
+- `legend(Component, options)`: renders `Component` with `{ u, seriesData, bus }` over the plot
+  area. Options: `placement` (`"top-left"` default or `"top-right"`), `pxOffset` (8), `id`,
+  `class`, `style`, `zIndex` (10). The legend root has `pointer-events: none`; set
+  `pointer-events: auto` on elements that need clicks.
+- Tooltip and legend components render under the `<SolidUplot>` component's owner, so app
+  context (`useContext`) works inside them, and they are disposed with the chart.
+
+## Writing a plugin factory
+
+```ts
+import type { UplotPluginFactory } from "@dschz/solid-uplot";
+
+type ClickBus = { clicked?: { idx: number } };
+
+export const clicks = (): UplotPluginFactory<ClickBus> => ({ bus }) => {
+  let onClick: () => void;
+  return {
+    hooks: {
+      ready: (u) => {
+        onClick = () => bus.setData((s) => { s.clicked = { idx: u.cursor.idx ?? -1 }; });
+        u.over.addEventListener("click", onClick);
+      },
+      destroy: (u) => u.over.removeEventListener("click", onClick),
+    },
+  };
+};
+```
+
+- A factory runs each time the chart is (re)created, outside any tracked computation, so it may
+  initialise bus state with `bus.setData`. `bus` is always provided (no `if (!bus)` check).
+- The factory context is `{ bus, owner }`. To mount Solid UI into the chart with the app's
+  context, render under that owner:
+  `dispose = runWithOwner(owner ?? null, () => render(() => <Ui />, u.over))`, and call
+  `dispose()` in the `destroy` hook. `SolidUplot` supplies `owner`; consumers never pass it.
+- Read the cursor from `bus.data.cursor.state[u.root.id]` in any hook; in `setCursor` it is
+  current for the event being handled.
+- Bus writes from a `destroy` hook run during Solid's teardown, where writes are illegal: defer
+  them with `queueMicrotask(() => bus.setData(...))`.
+- Solid commits store writes on a microtask. A hook that reads a value another plugin's hook
+  wrote in the same uPlot cascade (other than the built-in cursor state) must call `flush()`
+  (from `solid-js`) first, or it reads stale state.
+- Reactive work inside a plugin (e.g. an effect on bus state) needs its own `createRoot`, disposed
+  in the `destroy` hook.
+
+## Solid 2.0 reminders
+
+- `solid-js/web` → `@solidjs/web`; `onMount` → `onSettled`; `Suspense` → `Loading`;
+  `mergeProps` / `splitProps` → `merge` / `omit`.
+- Pass values, not accessors: `data={data()}`, not `data={data}`.
+- Don't destructure props in tooltip/legend components; read `props.cursor`, `props.u`.
+- `createEffect` takes two functions: `(compute, apply)`.

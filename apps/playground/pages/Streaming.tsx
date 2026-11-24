@@ -1,6 +1,6 @@
 import { createPluginBus, SolidUplot } from "@dschz/solid-uplot";
 import { focusSeries, type FocusSeriesPluginMessageBus, tooltip } from "@dschz/solid-uplot/plugins";
-import { createEffect, createSignal, onCleanup } from "solid-js";
+import { createSignal, onSettled } from "solid-js";
 import uPlot from "uplot";
 
 import { Tooltip } from "../components/Tooltip";
@@ -51,7 +51,6 @@ const chartOptions1: uPlot.Options = {
 
 export const Streaming = () => {
   const [data1, setData1] = createSignal(INITIAL_DATA1);
-  const [currentOptions1] = createSignal(chartOptions1);
 
   // Shared plugin bus for all charts
   const pluginBus = createPluginBus<FocusSeriesPluginMessageBus>({
@@ -66,8 +65,9 @@ export const Streaming = () => {
 
   const plugins = [focusSeries()];
 
-  // Streaming data generation for first chart
-  createEffect(() => {
+  // Streaming data generation for first chart — pure lifecycle (no reactive
+  // reads), so onSettled with a returned cleanup is the Solid 2.0 idiom.
+  onSettled(() => {
     let frameId: number;
     let sawtoothValue = 0;
 
@@ -110,9 +110,9 @@ export const Streaming = () => {
 
     frameId = requestAnimationFrame(updateData);
 
-    onCleanup(() => {
+    return () => {
       cancelAnimationFrame(frameId);
-    });
+    };
   });
 
   return (
@@ -144,11 +144,11 @@ export const Streaming = () => {
           <SolidUplot
             id="streaming-chart-1"
             title="Real-time Streaming Data"
-            width={currentOptions1().width}
-            height={currentOptions1().height}
-            series={currentOptions1().series}
-            axes={currentOptions1().axes}
-            scales={currentOptions1().scales}
+            width={chartOptions1.width}
+            height={chartOptions1.height}
+            series={chartOptions1.series}
+            axes={chartOptions1.axes}
+            scales={chartOptions1.scales}
             data={data1()}
             pluginBus={pluginBus}
             plugins={[...plugins, tooltip(Tooltip)]}

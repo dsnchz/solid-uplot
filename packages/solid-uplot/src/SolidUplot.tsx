@@ -1,17 +1,17 @@
 import "uplot/dist/uPlot.min.css";
 
+import type { JSX } from "@solidjs/web";
 import {
   createEffect,
   createMemo,
+  createSignal,
   createUniqueId,
+  DEV,
   getOwner,
-  type JSX,
-  mergeProps,
-  on,
-  onCleanup,
+  merge,
+  omit,
+  onSettled,
   type ParentProps,
-  type Ref,
-  splitProps,
   untrack,
 } from "solid-js";
 import uPlot from "uplot";
@@ -25,8 +25,6 @@ import {
 import { createCursorPlugin } from "./cursor";
 import { createCursorMovePlugin, type OnCursorMoveParams } from "./eventPlugins";
 import { getSeriesData, type SeriesDatum } from "./utils/getSeriesData";
-
-const __DEV__ = import.meta.env.DEV;
 
 /** Placement options for children components relative to the chart */
 export type ChildrenPlacement = "top" | "bottom";
@@ -114,7 +112,7 @@ export type SolidUplotProps<T extends VoidStruct = VoidStruct> = SolidUplotOptio
     readonly style?: Omit<JSX.CSSProperties, "position">;
 
     /** Ref callback to access the chart container element */
-    readonly ref?: Ref<HTMLDivElement>;
+    readonly ref?: JSX.Ref<HTMLDivElement>;
 
     /**
      * Enable automatic resizing to fit container.
@@ -142,6 +140,21 @@ export type SolidUplotProps<T extends VoidStruct = VoidStruct> = SolidUplotOptio
      */
     readonly childrenPlacement?: ChildrenPlacement;
   };
+
+const DEFAULT_WIDTH = 600;
+const DEFAULT_HEIGHT = 300;
+
+/** What a guarded prop reads while its async source has never produced a value. */
+const ABSENT: unique symbol = Symbol("absent");
+
+/**
+ * Reads props through a memo with a `loadingValue` (pattern from solidjs/solid#4789), so an
+ * async prop that has not loaded yet reads as {@link ABSENT} instead of throwing
+ * `NotReadyError`. Nothing in the component suspends: the chart works with or without a
+ * `<Loading>` boundary, and a refetch keeps the previous value until the new one lands.
+ */
+const createGuard = <V,>(read: () => V, name: string) =>
+  createMemo<V | typeof ABSENT>(read, { loadingValue: ABSENT, name: `SolidUplot.${name}` });
 
 /**
  * A SolidJS wrapper component for uPlot charts with enhanced features
@@ -182,13 +195,17 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
   props: ParentProps<SolidUplotProps<T>>,
 ): JSX.Element => {
   let container!: HTMLDivElement;
+  // Plugins mount their Solid UI (tooltip, legend) under this owner so app context reaches it.
+  const owner = getOwner();
+  // The bus used when no `pluginBus` is passed, so plugins always have one.
+  const ownBus = createPluginBus<T>();
 
-  const _props = mergeProps(
+  const _props = merge(
     {
       id: createUniqueId(),
       childrenPlacement: "top" as ChildrenPlacement,
-      width: 600,
-      height: 300,
+      width: DEFAULT_WIDTH,
+      height: DEFAULT_HEIGHT,
       autoResize: false,
       data: [] as uPlot.AlignedData,
       resetScales: true,
@@ -200,7 +217,10 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
     props,
   );
 
-  const [local, options] = splitProps(_props, [
+  // Everything not omitted here is a "new chart" option: a change recreates the chart.
+  const chartOptions = omit(
+    _props,
+    // component-local props
     "children",
     "childrenPlacement",
     "class",
@@ -209,97 +229,151 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
     "onCursorMove",
     "style",
     "ref",
-  ]);
-
-  const [updateableOptions, newChartOptions] = splitProps(options, [
+    // updateable options (applied to the live chart without recreation)
     "data",
     "width",
     "height",
     "resetScales",
-  ]);
+    // plugin system props
+    "pluginBus",
+    "plugins",
+  );
 
-  const [system, chartOptions] = splitProps(newChartOptions, ["pluginBus", "plugins"]);
+  // Async-safe inputs (see createGuard). Everything in `config` is fixed for a chart's
+  // lifetime, so a change recreates the chart; `size` and `update` go to the live chart.
+  const config = createGuard(
+    () => ({
+      // Spreading reads (and therefore tracks) every remaining option key.
+      options: { ...chartOptions },
+      plugins: _props.plugins,
+      bus: _props.pluginBus ?? ownBus,
+      onCursorMove: _props.onCursorMove,
+      autoResize: _props.autoResize,
+    }),
+    "config",
+  );
+  const size = createGuard(() => ({ width: _props.width, height: _props.height }), "size");
+  const update = createGuard(
+    () => ({ data: _props.data as uPlot.AlignedData, resetScales: _props.resetScales }),
+    "data",
+  );
 
-  const size = () => ({ width: updateableOptions.width, height: updateableOptions.height });
+  const autoResize = () => {
+    const current = config();
+    return current !== ABSENT && current.autoResize;
+  };
 
-  // Plugins mount their Solid UI (tooltip, legend) under this owner so app context reaches it.
-  const owner = getOwner();
-  // The bus used when no `pluginBus` is passed, so plugins always have one.
-  const ownBus = createPluginBus<T>();
+  // uPlot needs a connected container (it measures the DOM), so chart creation
+  // waits for the first settle instead of running on the raw ref.
+  const [ready, setReady] = createSignal(false);
+  const [chart, setChart] = createSignal<{ readonly u: uPlot; readonly autoResize: boolean }>();
 
-  const chartPlugins = createMemo(() => {
-    const bus = system.pluginBus ?? ownBus;
-    // Cursor tracking is installed first on every chart, so every other plugin can read
-    // `bus.data.cursor` — including during the same uPlot hook cascade.
-    const plugins: uPlot.Plugin[] = [
-      createCursorPlugin(bus),
-      ...system.plugins.map((plugin) =>
-        typeof plugin === "function" ? plugin({ bus, owner }) : plugin,
-      ),
-    ];
+  // What the live chart last received. The update effects skip values it already has —
+  // notably the data and size it was just created with, which would otherwise redraw it.
+  let appliedUpdate:
+    | { readonly data: uPlot.AlignedData; readonly resetScales?: boolean }
+    | undefined;
+  let appliedSize: { readonly width: number; readonly height: number } | undefined;
 
-    // Add internal cursor move plugin if callback is provided
-    if (local.onCursorMove) {
-      plugins.push(createCursorMovePlugin(local.onCursorMove));
-    }
-
-    return plugins;
+  onSettled(() => {
+    setReady(true);
   });
 
-  createEffect(() => {
-    const getInitialSize = () => {
-      if (local.autoResize) {
-        // For autoResize, use container dimensions if available.
-        // Fallback to 600x300 for initial uPlot construction only —
-        // the ResizeObserver will immediately correct to actual size.
-        const rect = container.getBoundingClientRect();
-        return {
-          width: rect.width > 0 ? Math.floor(rect.width) : 600,
-          height: rect.height > 0 ? Math.floor(rect.height) : 300,
-        };
+  createEffect(
+    () => {
+      const current = config();
+      return ready() && current !== ABSENT ? current : undefined;
+    },
+    (current) => {
+      if (!current) return;
+
+      // Plugin factories may perform side effects (e.g. initializing plugin bus
+      // state), so they are invoked here in the apply phase — never in a
+      // tracked computation, where writes are illegal in Solid 2.0.
+      // Cursor tracking is installed first on every chart, so every other plugin can read
+      // `bus.data.cursor` — including during the same uPlot hook cascade.
+      const plugins: uPlot.Plugin[] = [
+        createCursorPlugin(current.bus),
+        ...current.plugins.map((plugin) =>
+          typeof plugin === "function" ? plugin({ bus: current.bus, owner }) : plugin,
+        ),
+      ];
+
+      // Add internal cursor move plugin if callback is provided
+      if (current.onCursorMove) {
+        plugins.push(createCursorMovePlugin(current.onCursorMove));
       }
-      // For manual sizing, use props
-      return untrack(size);
-    };
 
-    const initialSize = getInitialSize();
-    const initialData = untrack(() => updateableOptions.data) as uPlot.AlignedData;
+      // Guards never throw, so these untracked reads are safe: a never-loaded value
+      // reads ABSENT and a refetching one keeps its previous value.
+      const sizeNow = untrack(size);
+      const updateNow = untrack(update);
 
-    const chart = new uPlot(
-      {
-        ...chartOptions,
-        ...initialSize,
-        plugins: chartPlugins(),
-      },
-      initialData,
-      container,
-    );
+      const getInitialSize = () => {
+        if (current.autoResize) {
+          // For autoResize, use container dimensions if available.
+          // Fallback to the defaults for initial uPlot construction only —
+          // the ResizeObserver will immediately correct to actual size.
+          const rect = container.getBoundingClientRect();
+          return {
+            width: rect.width > 0 ? Math.floor(rect.width) : DEFAULT_WIDTH,
+            height: rect.height > 0 ? Math.floor(rect.height) : DEFAULT_HEIGHT,
+          };
+        }
+        return sizeNow === ABSENT ? { width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT } : sizeNow;
+      };
 
-    local.onCreate?.(chart, { seriesData: getSeriesData(chart) });
+      const initialSize = getInitialSize();
+      const initialData = updateNow === ABSENT ? ([] as uPlot.AlignedData) : updateNow.data;
 
-    // The chart was just created with the current size and data, so the update effects
-    // defer their first run instead of re-sending those values.
-    createEffect(
-      on(
-        size,
-        (nextSize) => {
-          if (local.autoResize) return;
-          chart.setSize(nextSize);
+      const instance = new uPlot(
+        {
+          ...current.options,
+          ...initialSize,
+          plugins,
         },
-        { defer: true },
-      ),
-    );
+        initialData,
+        container,
+      );
 
-    createEffect(() => {
-      if (!local.autoResize) return;
+      appliedUpdate = updateNow === ABSENT ? { data: initialData } : updateNow;
+      appliedSize = initialSize;
 
+      untrack(() => _props.onCreate)?.(instance, { seriesData: getSeriesData(instance) });
+
+      setChart({ u: instance, autoResize: current.autoResize });
+
+      return () => {
+        instance.destroy();
+      };
+    },
+    { name: "SolidUplot.create" },
+  );
+
+  createEffect(
+    () => ({ current: chart(), next: size() }),
+    ({ current, next }) => {
+      if (!current || current.autoResize || next === ABSENT) return;
+      if (next.width === appliedSize?.width && next.height === appliedSize?.height) return;
+      appliedSize = next;
+      current.u.setSize(next);
+    },
+    { name: "SolidUplot.size" },
+  );
+
+  createEffect(
+    () => chart(),
+    (current) => {
+      if (!current?.autoResize) return;
+
+      const instance = current.u;
       let hasWarnedZeroHeight = false;
 
       const resizeObserver = new ResizeObserver((entries) => {
         for (const entry of entries) {
           const { width, height } = entry.contentRect;
 
-          if (height === 0 && !hasWarnedZeroHeight && __DEV__) {
+          if (height === 0 && !hasWarnedZeroHeight && DEV) {
             hasWarnedZeroHeight = true;
             console.warn(
               "[SolidUplot] autoResize observed 0px height. " +
@@ -308,52 +382,52 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
             );
           }
 
-          chart.setSize({ width: Math.floor(width), height: Math.floor(height) });
+          instance.setSize({ width: Math.floor(width), height: Math.floor(height) });
         }
       });
 
       resizeObserver.observe(container);
 
-      onCleanup(() => {
+      return () => {
         resizeObserver.disconnect();
-      });
-    });
+      };
+    },
+    { name: "SolidUplot.autoResize" },
+  );
 
-    createEffect(
-      on(
-        () => [updateableOptions.data, updateableOptions.resetScales] as const,
-        ([data, resetScales]) => chart.setData(data as uPlot.AlignedData, resetScales),
-        { defer: true },
-      ),
-    );
-
-    onCleanup(() => {
-      chart.destroy();
-    });
-  });
-
-  const classes = () => (local.class ? `solid-uplot ${local.class}` : "solid-uplot");
+  createEffect(
+    () => ({ current: chart(), next: update() }),
+    ({ current, next }) => {
+      if (!current || next === ABSENT) return;
+      if (next.data === appliedUpdate?.data && next.resetScales === appliedUpdate.resetScales) {
+        return;
+      }
+      appliedUpdate = next;
+      current.u.setData(next.data, next.resetScales);
+    },
+    { name: "SolidUplot.data" },
+  );
 
   return (
     <div
       id="solid-uplot-root"
-      ref={local.ref}
-      class={classes()}
+      ref={_props.ref}
+      class={["solid-uplot", _props.class]}
       style={{
         display: "flex",
-        "flex-direction": local.childrenPlacement === "top" ? "column" : "column-reverse",
+        "flex-direction": _props.childrenPlacement === "top" ? "column" : "column-reverse",
         // When autoResize is enabled, fill the parent container
-        ...(local.autoResize && {
+        ...(autoResize() && {
           width: "100%",
           height: "100%",
           "min-width": "0",
         }),
-        ...local.style,
+        ..._props.style,
       }}
     >
-      {local.children}
+      {_props.children}
       <div
-        ref={container}
+        ref={(el) => (container = el)}
         class="solid-uplot-chart"
         style={{
           position: "relative",
@@ -362,7 +436,7 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
           // min-width/min-height: 0 allow the chart to shrink freely within
           // the flex container. The parent must provide dimensions — if it
           // doesn't, the chart collapses to 0px (with a dev-mode warning).
-          ...(local.autoResize && {
+          ...(autoResize() && {
             flex: "1 1 0",
             "min-height": "0",
             "min-width": "0",

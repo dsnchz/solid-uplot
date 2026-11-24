@@ -1,7 +1,8 @@
-import { AutoSizer } from "@dschz/solid-auto-sizer";
 import { SolidUplot } from "@dschz/solid-uplot";
 import { type Component, createSignal, For } from "solid-js";
 import uPlot from "uplot";
+
+import { AutoSizer } from "../components/AutoSizer";
 
 const PlacementChild: Component<{ label: string; color: string }> = (props) => {
   return (
@@ -26,11 +27,11 @@ type ChildrenPlacement = "top" | "bottom";
 
 export const ChildrenPlacementPlayground: Component = () => {
   const [placement, setPlacement] = createSignal<ChildrenPlacement>("top");
-  const [chartData] = createSignal<uPlot.AlignedData>([
+  const chartData: uPlot.AlignedData = [
     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
     [10, 25, 15, 30, 20, 35, 25, 40, 30, 45],
     [15, 20, 25, 20, 30, 25, 35, 30, 40, 35],
-  ]);
+  ];
 
   const placementOptions: { value: ChildrenPlacement; label: string; color: string }[] = [
     { value: "top", label: "Top Placement", color: "#3b82f6" },
@@ -104,11 +105,12 @@ export const ChildrenPlacementPlayground: Component = () => {
                 <button
                   type="button"
                   onClick={() => setPlacement(option.value)}
-                  class={`rounded px-4 py-2 text-white font-medium transition-all ${
+                  class={[
+                    "rounded px-4 py-2 text-white font-medium transition-all",
                     placement() === option.value
                       ? "ring-2 ring-offset-2 ring-gray-400"
-                      : "hover:opacity-80"
-                  }`}
+                      : "hover:opacity-80",
+                  ]}
                   style={{ "background-color": option.color }}
                 >
                   {option.label}
@@ -140,7 +142,7 @@ export const ChildrenPlacementPlayground: Component = () => {
           fixed regardless of the children's height.
         </p>
         <SolidUplot
-          data={chartData()}
+          data={chartData}
           width={600}
           height={350}
           childrenPlacement={placement()}
@@ -180,7 +182,7 @@ export const ChildrenPlacementPlayground: Component = () => {
         <div class="border-2 border-dashed border-blue-300 p-4" style={{ height: "450px" }}>
           <SolidUplot
             autoResize
-            data={chartData()}
+            data={chartData}
             childrenPlacement={placement()}
             series={[
               {},
@@ -224,7 +226,7 @@ export const ChildrenPlacementPlayground: Component = () => {
 
               return (
                 <SolidUplot
-                  data={chartData()}
+                  data={chartData}
                   width={width}
                   height={chartHeight}
                   childrenPlacement={placement()}

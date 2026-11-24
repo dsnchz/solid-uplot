@@ -30,12 +30,18 @@ const DataGrid: Component<{
               <tr
                 class="hover:bg-gray-50"
                 onMouseEnter={() =>
-                  props.bus.setData("focusSeries", {
-                    sourceId: "data-grid",
-                    targets: [{ label: s.label }],
+                  props.bus.setData((d) => {
+                    d.focusSeries = {
+                      sourceId: "data-grid",
+                      targets: [{ label: s.label }],
+                    };
                   })
                 }
-                onMouseLeave={() => props.bus.setData("focusSeries", undefined)}
+                onMouseLeave={() =>
+                  props.bus.setData((d) => {
+                    d.focusSeries = undefined;
+                  })
+                }
               >
                 <td class="border border-gray-200 px-4 py-2">
                   <div class="flex items-center gap-2">

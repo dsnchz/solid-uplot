@@ -49,7 +49,8 @@
   },
   "files": [
     "dist",
-    "!dist/jsr"
+    "!dist/jsr",
+    "llms.txt"
   ],
   "type": "module",
   "main": "./dist/index.js",
@@ -98,22 +99,25 @@
   "devDependencies": {
     "@dschz/tsconfig": "workspace:*",
     "@napi-rs/canvas": "1.2.0",
-    "@solidjs/testing-library": "^0.8.10",
+    "@solidjs/diagnostics": "2.0.3",
+    "@solidjs/testing-library": "1.0.0-rc.2",
+    "@solidjs/vite-plugin": "3.0.1",
+    "@solidjs/web": "2.0.3",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/user-event": "14.6.13",
     "@types/bun": "1.4.5",
     "@vitest/coverage-istanbul": "5.1.1",
     "@wessberg/pointer-events": "^1.0.9",
     "jsdom": "31.0.1",
-    "solid-js": "1.9.14",
+    "solid-js": "2.0.3",
     "typescript": "6.0.3",
     "uplot": "^1.6.32",
     "vite": "8.3.8",
-    "vite-plugin-solid": "2.11.17",
     "vitest": "5.1.1"
   },
   "peerDependencies": {
-    "solid-js": "^1.6.0",
+    "@solidjs/web": "^2.0.0",
+    "solid-js": "^2.0.0",
     "uplot": ">=1.6.32"
   }
 }

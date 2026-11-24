@@ -50,9 +50,11 @@ const bus = createPluginBus<FocusSeriesPluginMessageBus>();
 
 const DataGrid = (props: { bus: typeof bus }) => {
   const handleRowHover = (seriesLabel: string) => {
-    props.bus.setData("focusSeries", {
-      sourceId: "data-grid",
-      targets: [{ label: seriesLabel }],
+    props.bus.setData((d) => {
+      d.focusSeries = {
+        sourceId: "data-grid",
+        targets: [{ label: seriesLabel }],
+      };
     });
   };
 
