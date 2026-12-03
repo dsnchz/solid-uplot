@@ -33,12 +33,9 @@ export default defineConfig((config) => {
   const solidPresetOptions = generateSolidPresetOptions(watching);
   const parsedOptions = preset.parsePresetOptions(solidPresetOptions, watching);
 
-  if (!watching) {
-    const packageFields = preset.generatePackageExports(parsedOptions);
-    // console.log(`\npackage.json: \n${JSON.stringify(packageFields, null, 2)}\n\n`);
-    /* will update ./package.json with the correct export fields */
-    preset.writePackageJson(packageFields);
-  }
+  // The package.json exports are committed, not written here: the preset's
+  // writePackageJson is async and truncates package.json while tsup reads it,
+  // which intermittently built `.mjs` files with the dependencies bundled in.
 
   const tsupOptions = preset.generateTsupOptions(parsedOptions).map((tsupOption) => ({
     name: pkg.name,
