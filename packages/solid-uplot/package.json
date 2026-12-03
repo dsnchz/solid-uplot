@@ -92,6 +92,7 @@
   "scripts": {
     "build": "rm -rf dist && vite build && tsc -p tsconfig.dts.json && bun scripts/strip-dts-css.ts && tsc -p tsconfig.source.json && bun scripts/build-jsr.ts",
     "build:watch": "vite build --watch",
+    "check:package": "bun scripts/check-package.ts",
     "test": "vitest run",
     "test:cov": "vitest run --coverage",
     "test:hydration": "vitest run --config vite.config.hydration-server.ts && vitest run --config vite.config.hydration.ts",

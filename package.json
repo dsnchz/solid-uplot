@@ -10,6 +10,7 @@
   "scripts": {
     "build": "bun run --filter @dschz/solid-uplot build",
     "build:watch": "bun run --filter @dschz/solid-uplot build:watch",
+    "check:package": "bun run --filter @dschz/solid-uplot check:package",
     "dev": "bun run --filter playground dev",
     "dev:e2e": "bun run --filter e2e dev",
     "format": "oxfmt --check",
