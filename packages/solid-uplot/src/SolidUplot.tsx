@@ -408,6 +408,15 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
     { name: "SolidUplot.data" },
   );
 
+  // The chart exists only in the browser, after mount. Until then (and in server-rendered
+  // markup) the container reserves the chart's size, so the page does not shift when it
+  // mounts. Minimums, not sizes: uPlot's own title and legend add to the root's height.
+  const reservedSize = () => {
+    const current = size();
+    if (current === ABSENT) return undefined;
+    return { "min-width": `${current.width}px`, "min-height": `${current.height}px` };
+  };
+
   return (
     <div
       id={`${_props.id}-root`}
@@ -436,11 +445,9 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
           // min-width/min-height: 0 allow the chart to shrink freely within
           // the flex container. The parent must provide dimensions — if it
           // doesn't, the chart collapses to 0px (with a dev-mode warning).
-          ...(autoResize() && {
-            flex: "1 1 0",
-            "min-height": "0",
-            "min-width": "0",
-          }),
+          ...(autoResize()
+            ? { flex: "1 1 0", "min-height": "0", "min-width": "0" }
+            : reservedSize()),
         }}
       />
     </div>

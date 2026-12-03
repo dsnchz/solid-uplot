@@ -94,6 +94,7 @@
     "build:watch": "vite build --watch",
     "test": "vitest run",
     "test:cov": "vitest run --coverage",
+    "test:hydration": "vitest run --config vite.config.hydration-server.ts && vitest run --config vite.config.hydration.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

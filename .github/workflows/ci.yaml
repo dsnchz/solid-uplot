@@ -35,6 +35,8 @@ jobs:
         run: bun run format
       - name: Run Tests
         run: bun run test:cov
+      - name: Run Hydration Tests
+        run: bun run test:hydration
 
   e2e:
     name: E2E

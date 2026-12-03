@@ -1,8 +1,13 @@
 import solidPlugin from "@solidjs/vite-plugin";
 import { configDefaults, defineConfig } from "vitest/config";
 
-const TEST_EXCLUDES = [...configDefaults.exclude, "src/index.tsx"];
-const COVERAGE_EXCLUDE = [...TEST_EXCLUDES, "**/*.test.{ts,tsx}"];
+// The hydration lane has its own configs (vite.config.hydration*.ts).
+const TEST_EXCLUDES = [
+  ...configDefaults.exclude,
+  "src/index.tsx",
+  "src/**/*.hydration*.test.{ts,tsx}",
+];
+const COVERAGE_EXCLUDE = [...TEST_EXCLUDES, "**/*.test.{ts,tsx}", "src/**/__tests__/**"];
 
 export default defineConfig({
   plugins: [solidPlugin()],

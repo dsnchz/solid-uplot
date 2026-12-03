@@ -24,6 +24,7 @@
     "start": "bun run dev",
     "test": "bun run --filter @dschz/solid-uplot test",
     "test:cov": "bun run --filter @dschz/solid-uplot test:cov",
+    "test:hydration": "bun run --filter @dschz/solid-uplot test:hydration",
     "test:e2e": "bun run --filter e2e test:e2e",
     "test:e2e:ui": "bun run --filter e2e test:e2e:ui",
     "typecheck": "bun run --filter '*' typecheck"
