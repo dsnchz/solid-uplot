@@ -1,6 +1,6 @@
 import { type JSX, render } from "@solidjs/web";
 import { type Component, createSignal, merge, omit, runWithOwner, Show } from "solid-js";
-import uPlot from "uplot";
+import type uPlot from "uplot";
 
 import type { UplotPluginFactory } from "../createPluginBus.ts";
 import type { CursorData } from "../utils/getCursorData.ts";

@@ -1,6 +1,6 @@
 import { type JSX, render } from "@solidjs/web";
 import { type Component, merge, omit, runWithOwner } from "solid-js";
-import uPlot from "uplot";
+import type uPlot from "uplot";
 
 import type { SolidUplotPluginBus, UplotPluginFactory } from "../createPluginBus.ts";
 import { getSeriesData, type SeriesDatum } from "../utils/getSeriesData.ts";

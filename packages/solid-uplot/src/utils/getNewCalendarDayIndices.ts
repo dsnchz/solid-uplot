@@ -1,4 +1,4 @@
-import uPlot from "uplot";
+import type uPlot from "uplot";
 
 /**
  * Returns the indices where a new calendar day (in UTC) begins within the given x-values series.
