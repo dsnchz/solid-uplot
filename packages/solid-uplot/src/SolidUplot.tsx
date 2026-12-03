@@ -410,7 +410,7 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
 
   return (
     <div
-      id="solid-uplot-root"
+      id={`${_props.id}-root`}
       ref={_props.ref}
       class={["solid-uplot", _props.class]}
       style={{

@@ -520,6 +520,52 @@ describe("CURSOR (built in)", () => {
   });
 });
 
+describe("IDS", () => {
+  test("wrapper, tooltip and legend ids derive from the chart id, unique per chart", async () => {
+    const bus = createPluginBus();
+    const charts: uPlot[] = [];
+    const plugins = () => [tooltip(() => <span>tip</span>), legend(() => <span>legend</span>)];
+
+    render(() => (
+      <>
+        <SolidUplot
+          id="sales"
+          width={200}
+          height={100}
+          data={DEFAULT_DATA}
+          series={DEFAULT_OPTIONS.series}
+          pluginBus={bus}
+          plugins={plugins()}
+          onCreate={(u) => charts.push(u)}
+        />
+        <SolidUplot
+          width={200}
+          height={100}
+          data={DEFAULT_DATA}
+          series={DEFAULT_OPTIONS.series}
+          pluginBus={bus}
+          plugins={plugins()}
+          onCreate={(u) => charts.push(u)}
+        />
+      </>
+    ));
+    await waitFor(() => expect(charts).toHaveLength(2));
+    // Both tooltips open at once: the case where fixed ids collided.
+    for (const chart of charts) chart.setCursor({ left: 10, top: 10 });
+    await waitFor(() => expect(document.querySelectorAll('[role="tooltip"]')).toHaveLength(2));
+
+    const generated = charts.find((u) => u.root.id !== "sales")!.root.id;
+    expect(generated).not.toBe("");
+    for (const id of ["sales", generated]) {
+      expect(document.getElementById(`${id}-root`)).toHaveClass("solid-uplot");
+      expect(document.getElementById(`${id}-tooltip`)).toHaveAttribute("role", "tooltip");
+      expect(document.getElementById(`${id}-legend`)).toHaveAttribute("role", "group");
+    }
+    const ids = [...document.querySelectorAll("[id]")].map((el) => el.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
 describe("PLUGIN: focusSeries", () => {
   test("focuses series based on cursor proximity", async () => {
     let uPlotInstance!: uPlot;
@@ -737,7 +783,7 @@ describe("PLUGIN: legend", () => {
       expect(uPlotInstance).toBeDefined();
     });
 
-    const legendContainer = document.querySelector("#solid-uplot-legend-root");
+    const legendContainer = document.querySelector(`#${uPlotInstance.root.id}-legend`);
     expect(legendContainer).toBeInTheDocument();
 
     // Check if legend items are rendered
@@ -770,7 +816,9 @@ describe("PLUGIN: legend", () => {
       expect(uPlotInstance).toBeDefined();
     });
 
-    const legendContainer = document.querySelector("#solid-uplot-legend-root") as HTMLElement;
+    const legendContainer = document.querySelector(
+      `#${uPlotInstance.root.id}-legend`,
+    ) as HTMLElement;
     expect(legendContainer).toBeInTheDocument();
   });
 
@@ -799,11 +847,11 @@ describe("PLUGIN: legend", () => {
       expect(uPlotInstance).toBeDefined();
     });
 
-    expect(document.querySelector("#solid-uplot-legend-root")).toBeInTheDocument();
+    expect(document.querySelector(`#${uPlotInstance.root.id}-legend`)).toBeInTheDocument();
 
     unmount();
 
-    expect(document.querySelector("#solid-uplot-legend-root")).not.toBeInTheDocument();
+    expect(document.querySelector(`#${uPlotInstance.root.id}-legend`)).not.toBeInTheDocument();
   });
 
   test("applies custom styles to legend container", async () => {
@@ -837,7 +885,9 @@ describe("PLUGIN: legend", () => {
       expect(uPlotInstance).toBeDefined();
     });
 
-    const legendContainer = document.querySelector("#solid-uplot-legend-root") as HTMLElement;
+    const legendContainer = document.querySelector(
+      `#${uPlotInstance.root.id}-legend`,
+    ) as HTMLElement;
     await waitFor(() => {
       expect(legendContainer).toBeInTheDocument();
     });
@@ -873,7 +923,9 @@ describe("PLUGIN: legend", () => {
 
     await waitFor(() => expect(uPlotInstance).toBeDefined());
 
-    const legendContainer = document.querySelector("#solid-uplot-legend-root") as HTMLElement;
+    const legendContainer = document.querySelector(
+      `#${uPlotInstance.root.id}-legend`,
+    ) as HTMLElement;
 
     await waitFor(() => expect(legendContainer).toBeInTheDocument());
 

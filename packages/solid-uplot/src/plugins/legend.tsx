@@ -27,7 +27,7 @@ export type LegendProps = {
 type LegendRootProps = {
   /**
    * HTML id attribute for the legend root
-   * @default "solid-uplot-legend-root"
+   * @default `${chartId}-legend`, from the chart's `id`
    */
   readonly id?: string;
   /**
@@ -98,7 +98,7 @@ export const legend = (
               {
                 placement: "top-left" as LegendPlacement,
                 pxOffset: 8,
-                id: "solid-uplot-legend-root",
+                id: `${u.root.id}-legend`,
                 zIndex: 10,
               },
               options,

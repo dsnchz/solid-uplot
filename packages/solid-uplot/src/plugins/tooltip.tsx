@@ -48,7 +48,7 @@ type TooltipRootProps = {
   /**
    * HTML id attribute for the tooltip root
    *
-   * @default "solid-uplot-tooltip-root"
+   * @default `${chartId}-tooltip`, from the chart's `id`
    */
   readonly id?: string;
   /**
@@ -276,7 +276,7 @@ export const tooltip = (
               {
                 placement: "top-left" as TooltipCursorPlacement,
                 fixed: false,
-                id: "solid-uplot-tooltip-root",
+                id: `${u.root.id}-tooltip`,
                 style: {},
                 zIndex: 20,
               },

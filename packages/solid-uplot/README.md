@@ -718,7 +718,7 @@ type TooltipPluginOptions = {
     position: { left: number; top: number },
     placement: TooltipCursorPlacement,
   ) => { left: number; top: number };
-  id?: string; // default: "solid-uplot-tooltip-root"
+  id?: string; // default: `${chartId}-tooltip`
   class?: string;
   style?: JSX.CSSProperties;
   zIndex?: number; // default: 20
@@ -742,7 +742,7 @@ type LegendPlacement = "top-left" | "top-right";
 type LegendPluginOptions = {
   placement?: LegendPlacement; // default: "top-left"
   pxOffset?: number; // default: 8
-  id?: string; // default: "solid-uplot-legend-root"
+  id?: string; // default: `${chartId}-legend`
   class?: string;
   style?: JSX.CSSProperties;
   zIndex?: number; // default: 10
@@ -944,7 +944,7 @@ const SyncedCharts = () => {
 
 ## 🔄 Migrating from 0.6.x to 1.0
 
-1.0 is the Solid 2.0 release; 0.6.x is the last Solid 1 release. The components, plugins and plugin bus work as in 0.6: every change below comes from Solid 2.0.
+1.0 is the Solid 2.0 release; 0.6.x is the last Solid 1 release. The components, plugins and plugin bus work as in 0.6: the changes below come from Solid 2.0, except the element ids.
 
 **Requirements**
 
@@ -987,6 +987,7 @@ bus.setData((s) => {
 
 - An explicit `undefined` prop overrides its default: `width={undefined}` no longer falls back to 600. Omit the prop to get the default.
 - The chart is created after the component mounts and settles, not synchronously during the initial render. `onCreate` still fires once per chart; in tests, `await waitFor(...)` on it, and call `flush()` after setting a signal before asserting.
+- Element ids derive from the chart's `id` (generated when not given), so several charts on a page no longer share ids: the wrapper is `${id}-root` (was `solid-uplot-root`), the tooltip `${id}-tooltip` (was `solid-uplot-tooltip-root`) and the legend `${id}-legend` (was `solid-uplot-legend-root`). Pass the tooltip/legend `id` option to keep a fixed id; select the wrapper by its `solid-uplot` class.
 
 **New in 1.0**
 
