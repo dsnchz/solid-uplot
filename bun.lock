@@ -64,7 +64,7 @@
     },
     "packages/solid-uplot": {
       "name": "@dschz/solid-uplot",
-      "version": "0.5.2",
+      "version": "0.6.3",
       "devDependencies": {
         "@dschz/tsconfig": "workspace:*",
         "@napi-rs/canvas": "1.2.0",
@@ -85,7 +85,7 @@
         "vitest": "5.1.1",
       },
       "peerDependencies": {
-        "solid-js": ">=1.6.0",
+        "solid-js": "^1.6.0",
         "uplot": ">=1.6.32",
       },
     },
@@ -1237,8 +1237,6 @@
     "vite/postcss/source-map-js": ["source-map-js@1.2.4", "", {}, "sha512-J7ZjMvHd9O1fcT/5V09QWaaSl2BbWx3F6O08spde82Namf9UB0GxRVIPiNbVsdKkoizHiSpTodo3vp2bAy91MA=="],
 
     "vite/tinyglobby/picomatch": ["picomatch@4.0.5", "", {}, "sha512-RvwwcruNjI1ncT5xRakeyS9Lf8lcItv34KD+aif+VH9kduAyfYBipGh12274xtenIPZ119/R9BdTBa8gAwSh0A=="],
-
-    "vitefu/vite/picomatch": ["picomatch@4.0.3", "", {}, "sha512-5gTmgEY/sqK6gFXLIsQNH19lWb4ebPDLA4SdLP7dsWkIXHWlG66oPuVvXSGFPppYZz8ZDZq0dYYrbHfBCVUb1Q=="],
 
     "vitest/tinyglobby/picomatch": ["picomatch@4.0.5", "", {}, "sha512-RvwwcruNjI1ncT5xRakeyS9Lf8lcItv34KD+aif+VH9kduAyfYBipGh12274xtenIPZ119/R9BdTBa8gAwSh0A=="],
   }
