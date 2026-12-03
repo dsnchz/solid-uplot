@@ -3,13 +3,12 @@
   "version": "0.6.2",
   "license": "MIT",
   "exports": {
-    ".": "./src/index.ts",
-    "./plugins": "./src/plugins/index.ts",
-    "./utils": "./src/utils/index.ts"
+    ".": "./dist/jsr/index/index.js",
+    "./plugins": "./dist/jsr/plugins/index.js",
+    "./utils": "./dist/jsr/utils/index.js"
   },
   "compilerOptions": {
-    "jsx": "preserve",
-    "jsxImportSource": "solid-js"
+    "lib": ["dom", "dom.iterable", "esnext"]
   },
   "imports": {
     "solid-js": "npm:solid-js@^1.6.0",
@@ -18,7 +17,7 @@
     "uplot/*": "npm:uplot@^1.6.32/*"
   },
   "publish": {
-    "include": ["LICENSE", "README.md", "CHANGELOG.md", "src/**/*.tsx", "src/**/*.ts"],
-    "exclude": ["**/*.test.tsx", "**/*.test.ts"]
+    "include": ["LICENSE", "README.md", "CHANGELOG.md", "dist/jsr/**"],
+    "exclude": ["!dist"]
   }
 }

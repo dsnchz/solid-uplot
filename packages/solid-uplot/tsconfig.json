@@ -3,6 +3,6 @@
   "compilerOptions": {
     "types": ["@testing-library/jest-dom", "vite/client"]
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "*.ts", "*.tsx"],
+  "include": ["src/**/*.ts", "src/**/*.tsx", "scripts/**/*.ts", "*.ts", "*.tsx"],
   "exclude": ["dist", "node_modules"]
 }

@@ -33,6 +33,8 @@ yarn install solid-js uplot @dschz/solid-uplot
 bun install solid-js uplot @dschz/solid-uplot
 ```
 
+The [JSR package](https://jsr.io/@dschz/solid-uplot) (`npx jsr add @dschz/solid-uplot`, `deno add jsr:@dschz/solid-uplot`) is the same compiled build with the same API and types. Use 0.6.3 or later there: earlier JSR versions published uncompiled TypeScript source, which breaks in Node, Bun and Vite projects.
+
 ## 🎮 Live Demo
 
 This repo ships with a **live, running playground** — a full showcase of every feature in the library. It's the fastest way to see `solid-uplot` in action and explore real, working examples of charts, plugins, responsive sizing, and external integrations.

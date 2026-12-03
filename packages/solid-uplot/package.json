@@ -48,7 +48,8 @@
     "directory": "packages/solid-uplot"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/jsr"
   ],
   "type": "module",
   "main": "./dist/index/index.js",
@@ -89,7 +90,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && bun scripts/build-jsr.ts",
     "build:watch": "tsup --watch",
     "test": "vitest run",
     "test:cov": "vitest run --coverage",

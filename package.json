@@ -19,6 +19,7 @@
     "pkg:changeset": "changeset",
     "pkg:version": "changeset version",
     "pkg:publish": "bun run build && changeset publish --no-git-tag",
+    "pkg:publish:jsr": "bun run build && cd packages/solid-uplot && bunx jsr publish",
     "pkg:tag": "v=v$(node -p \"require('./packages/solid-uplot/package.json').version\") && git tag -a $v -m $v && git push origin $v",
     "start": "bun run dev",
     "test": "bun run --filter @dschz/solid-uplot test",
