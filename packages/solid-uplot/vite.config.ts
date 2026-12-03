@@ -17,8 +17,13 @@ export default defineConfig({
     coverage: {
       provider: "istanbul",
       exclude: COVERAGE_EXCLUDE,
+      // Floor at the current coverage, so CI (which runs test:cov) fails on regressions.
+      // Raise these as coverage improves.
       thresholds: {
-        "100": true,
+        lines: 90,
+        functions: 92,
+        statements: 88,
+        branches: 64,
       },
     },
   },

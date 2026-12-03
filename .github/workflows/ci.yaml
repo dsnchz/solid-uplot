@@ -34,4 +34,35 @@ jobs:
       - name: Format Check
         run: bun run format
       - name: Run Tests
-        run: bun run test
+        run: bun run test:cov
+
+  e2e:
+    name: E2E
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+      - name: Install Playwright Chromium
+        working-directory: apps/e2e
+        run: bunx playwright install --with-deps chromium
+      - name: Build
+        run: bun run build
+      - name: Run E2E Tests
+        run: bun run test:e2e
+      - name: Upload Playwright Report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: apps/e2e/playwright-report
+          retention-days: 7
