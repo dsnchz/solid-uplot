@@ -21,10 +21,10 @@ import {
   type SolidUplotPluginBus,
   type UplotPluginFactory,
   type VoidStruct,
-} from "./createPluginBus";
-import { createCursorPlugin } from "./cursor";
-import { createCursorMovePlugin, type OnCursorMoveParams } from "./eventPlugins";
-import { getSeriesData, type SeriesDatum } from "./utils/getSeriesData";
+} from "./createPluginBus.ts";
+import { createCursorPlugin } from "./cursor.ts";
+import { createCursorMovePlugin, type OnCursorMoveParams } from "./eventPlugins.ts";
+import { getSeriesData, type SeriesDatum } from "./utils/getSeriesData.ts";
 
 /** Placement options for children components relative to the chart */
 export type ChildrenPlacement = "top" | "bottom";

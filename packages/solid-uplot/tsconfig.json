@@ -1,7 +1,10 @@
 {
   "extends": "@dschz/tsconfig/solid.json",
   "compilerOptions": {
-    "types": ["@testing-library/jest-dom", "vite/client"]
+    "types": ["@testing-library/jest-dom", "vite/client"],
+    // src imports name their files (`./SolidUplot.tsx`); emit rewrites them to the output
+    // files (`./SolidUplot.jsx`), so dist/source is fully specified for strict resolvers.
+    "rewriteRelativeImportExtensions": true
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "scripts/**/*.ts", "*.ts", "*.tsx"],
   "exclude": ["dist", "node_modules"]

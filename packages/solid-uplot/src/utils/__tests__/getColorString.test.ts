@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { getColorString } from "../getColorString";
+import { getColorString } from "../getColorString.ts";
 
 describe("UTIL: getColorString", () => {
   test("returns the string if fillOrStroke is a string", () => {

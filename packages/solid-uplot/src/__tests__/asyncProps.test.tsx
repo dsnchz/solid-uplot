@@ -4,10 +4,10 @@ import { createContext, createMemo, createSignal, flush, Loading, useContext } f
 import type uPlot from "uplot";
 import { afterEach, describe, expect, type MockInstance, test, vi } from "vitest";
 
-import { createPluginBus } from "../createPluginBus";
-import { legend } from "../plugins/legend";
-import { tooltip } from "../plugins/tooltip";
-import { SolidUplot } from "../SolidUplot";
+import { createPluginBus } from "../createPluginBus.ts";
+import { legend } from "../plugins/legend.tsx";
+import { tooltip } from "../plugins/tooltip.tsx";
+import { SolidUplot } from "../SolidUplot.tsx";
 
 const SERIES: uPlot.Series[] = [{}, { label: "Series 1", stroke: "red" }];
 const D1: uPlot.AlignedData = [

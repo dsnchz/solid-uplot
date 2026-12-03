@@ -1,7 +1,7 @@
 import uPlot from "uplot";
 import { describe, expect, test } from "vitest";
 
-import { getSeriesData } from "../getSeriesData";
+import { getSeriesData } from "../getSeriesData.ts";
 
 describe("UTIL: getSeriesData", () => {
   test("returns correct series data for basic uPlot config", () => {

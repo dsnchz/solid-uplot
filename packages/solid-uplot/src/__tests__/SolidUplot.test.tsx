@@ -10,11 +10,11 @@ import {
   createPluginBus,
   type SolidUplotPluginBus,
   type UplotPluginFactory,
-} from "../createPluginBus";
-import { focusSeries, type FocusSeriesPluginMessageBus } from "../plugins/focusSeries";
-import { legend, type LegendProps } from "../plugins/legend";
-import { tooltip, type TooltipProps } from "../plugins/tooltip";
-import { SolidUplot } from "../SolidUplot";
+} from "../createPluginBus.ts";
+import { focusSeries, type FocusSeriesPluginMessageBus } from "../plugins/focusSeries.ts";
+import { legend, type LegendProps } from "../plugins/legend.tsx";
+import { tooltip, type TooltipProps } from "../plugins/tooltip.tsx";
+import { SolidUplot } from "../SolidUplot.tsx";
 
 const DEFAULT_DATA: uPlot.AlignedData = [
   [1, 2, 3, 4, 5], // x-values

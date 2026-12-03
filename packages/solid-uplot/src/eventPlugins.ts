@@ -1,4 +1,4 @@
-import { type CursorData, getCursorData, getSeriesData, type SeriesDatum } from "./utils";
+import { type CursorData, getCursorData, getSeriesData, type SeriesDatum } from "./utils/index.ts";
 
 export type OnCursorMoveParams = {
   /** The uPlot instance */

@@ -1,8 +1,8 @@
 import { flush, reconcile } from "solid-js";
 import type uPlot from "uplot";
 
-import type { SolidUplotPluginBus, VoidStruct } from "./createPluginBus";
-import { type CursorData, getCursorData } from "./utils/getCursorData";
+import type { SolidUplotPluginBus, VoidStruct } from "./createPluginBus.ts";
+import { type CursorData, getCursorData } from "./utils/getCursorData.ts";
 
 /**
  * The cursor state every SolidUplot chart publishes on its plugin bus.

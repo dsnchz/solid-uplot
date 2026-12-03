@@ -62,8 +62,8 @@ for (const file of modules) {
 /** The `.d.ts` TypeScript resolves a relative declaration import to, relative to `dist`. */
 const resolveDeclaration = (file: string, specifier: string) => {
   const path = posix.join(posix.dirname(file), specifier);
-  const candidates = path.endsWith(".js")
-    ? [path.replace(/\.js$/, ".d.ts")]
+  const candidates = /\.[jt]sx?$/.test(path)
+    ? [path.replace(/\.[jt]sx?$/, ".d.ts")]
     : [`${path}.d.ts`, `${path}/index.d.ts`];
   const resolved = candidates.find((candidate) => declarations.has(candidate));
   if (resolved === undefined) {

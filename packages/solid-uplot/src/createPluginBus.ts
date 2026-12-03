@@ -1,6 +1,6 @@
 import { createStore, type Owner, type Store, type StoreSetter } from "solid-js";
 
-import type { CursorPluginMessageBus } from "./cursor";
+import type { CursorPluginMessageBus } from "./cursor.ts";
 
 /** Exact mirror of solid-js's internal NoFn constraint (not re-exported from solid-js) */
 // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { getCursorData } from "../getCursorData";
+import { getCursorData } from "../getCursorData.ts";
 
 // Helper to create a minimal uPlot-like object
 function makeUPlot({

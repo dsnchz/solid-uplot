@@ -1,7 +1,7 @@
 import { createEffect, createRoot, reconcile, snapshot } from "solid-js";
 
-import type { UplotPluginFactory } from "../createPluginBus";
-import type { CursorPluginMessage } from "../cursor";
+import type { UplotPluginFactory } from "../createPluginBus.ts";
+import type { CursorPluginMessage } from "../cursor.ts";
 
 const DEFAULT_UNFOCUSED_ALPHA = 0.1 as const;
 const DEFAULT_FOCUSED_ALPHA = 1 as const;

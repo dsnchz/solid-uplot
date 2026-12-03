@@ -3,9 +3,9 @@ export {
   type SolidUplotPluginBus,
   type UplotPluginFactory,
   type UplotPluginFactoryContext,
-} from "./createPluginBus";
-export type { CursorPluginMessage, CursorPluginMessageBus } from "./cursor";
-export type { OnCursorMoveParams } from "./eventPlugins";
+} from "./createPluginBus.ts";
+export type { CursorPluginMessage, CursorPluginMessageBus } from "./cursor.ts";
+export type { OnCursorMoveParams } from "./eventPlugins.ts";
 export {
   type ChildrenPlacement,
   type OnCreateMeta,
@@ -13,4 +13,4 @@ export {
   type SolidUplotOptions,
   type SolidUplotPlugin,
   type SolidUplotProps,
-} from "./SolidUplot";
+} from "./SolidUplot.tsx";

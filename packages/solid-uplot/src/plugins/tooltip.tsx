@@ -2,11 +2,11 @@ import { type JSX, render } from "@solidjs/web";
 import { type Component, createSignal, merge, omit, runWithOwner, Show } from "solid-js";
 import uPlot from "uplot";
 
-import type { UplotPluginFactory } from "../createPluginBus";
-import type { CursorData } from "../utils/getCursorData";
-import { getSeriesData, type SeriesDatum } from "../utils/getSeriesData";
-import type { FocusSeriesPluginMessageBus } from "./focusSeries";
-import type { FocusSeriesPluginMessage } from "./focusSeries";
+import type { UplotPluginFactory } from "../createPluginBus.ts";
+import type { CursorData } from "../utils/getCursorData.ts";
+import { getSeriesData, type SeriesDatum } from "../utils/getSeriesData.ts";
+import type { FocusSeriesPluginMessageBus } from "./focusSeries.ts";
+import type { FocusSeriesPluginMessage } from "./focusSeries.ts";
 
 /**
  * Defines the preferred placement of the tooltip relative to the cursor position.

@@ -1,7 +1,7 @@
 import uPlot from "uplot";
 import { describe, expect, test } from "vitest";
 
-import { getNewCalendarDayIndices } from "../getNewCalendarDayIndices";
+import { getNewCalendarDayIndices } from "../getNewCalendarDayIndices.ts";
 
 describe("UTIL: getNewCalendarDayIndices", () => {
   test("returns an empty array if the x-values are empty", () => {
