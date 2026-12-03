@@ -6,10 +6,11 @@
  * JSR does not compile Solid's JSX. Publishing source left JSR's npm-compat installs with raw
  * `.tsx` and unresolvable `npm:` imports, so JSR gets the same JS as npm instead.
  *
- * JSR resolves declaration imports literally (no `.js` → `.d.ts` mapping as in TypeScript),
- * so relative `.js` specifiers in the copied `.d.ts` files are rewritten to the `.d.ts` files
- * they stand for. Any relative declaration import that does not land on a copied `.d.ts`
- * fails the build: JSR would otherwise publish types it never checked.
+ * JSR resolves declaration imports literally: no `.js` → `.d.ts` mapping, no extensionless or
+ * directory imports as in TypeScript. So relative specifiers in the copied `.d.ts` files are
+ * rewritten to the `.d.ts` files TypeScript resolves them to. Any relative declaration import
+ * that does not land on a copied `.d.ts` fails the build: JSR would otherwise publish types it
+ * never checked.
  */
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, posix } from "node:path";
@@ -19,9 +20,9 @@ const OUT = `${DIST}/jsr`;
 
 /** Entry module → its declaration file, both relative to `dist`. Keep in sync with jsr.json. */
 const ENTRIES: Readonly<Record<string, string>> = {
-  "index/index.js": "index/index.d.ts",
-  "plugins/index.js": "plugins/index.d.ts",
-  "utils/index.js": "utils/index.d.ts",
+  "index.js": "index.d.ts",
+  "plugins.js": "plugins/index.d.ts",
+  "utils.js": "utils/index.d.ts",
 };
 
 const RELATIVE_SPECIFIER = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])(\.\.?\/[^"']+)\2/g;
@@ -58,20 +59,25 @@ for (const file of modules) {
   );
 }
 
+/** The `.d.ts` TypeScript resolves a relative declaration import to, relative to `dist`. */
+const resolveDeclaration = (file: string, specifier: string) => {
+  const path = posix.join(posix.dirname(file), specifier);
+  const candidates = path.endsWith(".js")
+    ? [path.replace(/\.js$/, ".d.ts")]
+    : [`${path}.d.ts`, `${path}/index.d.ts`];
+  const resolved = candidates.find((candidate) => declarations.has(candidate));
+  if (resolved === undefined) {
+    throw new Error(`build-jsr: ${DIST}/${file} imports "${specifier}", no declaration for it`);
+  }
+  return resolved;
+};
+
 for (const file of declarations) {
   const code = await readFile(`${DIST}/${file}`, "utf8");
   const rewritten = code.replace(
     RELATIVE_SPECIFIER,
-    (_match, prefix: string, quote: string, specifier: string) => {
-      const target = specifier.replace(/\.js$/, ".d.ts");
-      const resolved = posix.normalize(posix.join(posix.dirname(file), target));
-      if (!declarations.has(resolved)) {
-        throw new Error(
-          `build-jsr: ${DIST}/${file} imports "${specifier}", no ${DIST}/${resolved}`,
-        );
-      }
-      return `${prefix}${quote}${target}${quote}`;
-    },
+    (_match, prefix: string, quote: string, specifier: string) =>
+      `${prefix}${quote}${relativeTo(file, resolveDeclaration(file, specifier))}${quote}`,
   );
   await write(file, rewritten);
 }

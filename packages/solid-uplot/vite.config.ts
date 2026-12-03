@@ -6,6 +6,20 @@ const COVERAGE_EXCLUDE = [...TEST_EXCLUDES, "**/*.test.{ts,tsx}"];
 
 export default defineConfig({
   plugins: [solidPlugin()],
+  build: {
+    target: "esnext",
+    lib: {
+      entry: {
+        index: "src/index.ts",
+        plugins: "src/plugins/index.ts",
+        utils: "src/utils/index.ts",
+      },
+      formats: ["es"],
+    },
+    rollupOptions: {
+      external: [/^solid-js/, /^uplot/],
+    },
+  },
   resolve: {
     conditions: ["development", "browser"],
   },

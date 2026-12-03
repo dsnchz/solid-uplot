@@ -3,9 +3,9 @@
   "version": "0.6.3",
   "license": "MIT",
   "exports": {
-    ".": "./dist/jsr/index/index.js",
-    "./plugins": "./dist/jsr/plugins/index.js",
-    "./utils": "./dist/jsr/utils/index.js"
+    ".": "./dist/jsr/index.js",
+    "./plugins": "./dist/jsr/plugins.js",
+    "./utils": "./dist/jsr/utils.js"
   },
   "compilerOptions": {
     "lib": ["dom", "dom.iterable", "esnext"]
