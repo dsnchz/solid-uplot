@@ -90,7 +90,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "rm -rf dist && vite build && tsc -p tsconfig.dts.json && tsc -p tsconfig.source.json && bun scripts/build-jsr.ts",
+    "build": "rm -rf dist && vite build && tsc -p tsconfig.dts.json && bun scripts/strip-dts-css.ts && tsc -p tsconfig.source.json && bun scripts/build-jsr.ts",
     "build:watch": "vite build --watch",
     "test": "vitest run",
     "test:cov": "vitest run --coverage",
