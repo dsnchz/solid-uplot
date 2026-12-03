@@ -24,6 +24,7 @@
 - 🎨 Built-in plugins for tooltips, legends, cursor tracking, and series focusing
 - 📱 Responsive sizing support with auto-resize capabilities
 - ⏳ Async-ready: pass pending async data and options straight in, no `<Loading>` boundary needed
+- 🖥️ Server-rendering ready: renders on the server and hydrates; the chart draws in the browser
 
 ## 📦 Installation
 
@@ -34,9 +35,11 @@ yarn install solid-js @solidjs/web uplot @dschz/solid-uplot
 bun install solid-js @solidjs/web uplot @dschz/solid-uplot
 ```
 
-Requires Solid 2.0 (`solid-js` and `@solidjs/web` `^2.0.0`) and `uplot >=1.6.32`, with `"jsxImportSource": "@solidjs/web"` in your tsconfig. On Solid 1.x, use `@dschz/solid-uplot@^0.6` (see [Migrating from 0.6.x to 1.0](#-migrating-from-06x-to-10)).
+Requires Solid 2.0 (`solid-js` and `@solidjs/web` `^2.0.0`) and `uplot >=1.6.32`, with `"jsx": "preserve"` and `"jsxImportSource": "@solidjs/web"` in your tsconfig. On Solid 1.x, use `@dschz/solid-uplot@^0.6` (see [Migrating from 0.6.x to 1.0](#-migrating-from-06x-to-10)).
 
-The [JSR package](https://jsr.io/@dschz/solid-uplot) (`npx jsr add @dschz/solid-uplot`, `deno add jsr:@dschz/solid-uplot`) is the same compiled build with the same API and types. Use 0.6.3 or later there: earlier JSR versions published uncompiled TypeScript source, which breaks in Node, Bun and Vite projects.
+`<SolidUplot>` imports uPlot's stylesheet (`uplot/dist/uPlot.min.css`) itself, so your bundler must handle CSS imports. Vite does; esbuild emits a separate `.css` file that your page has to link.
+
+The [JSR package](https://jsr.io/@dschz/solid-uplot) (`npx jsr add @dschz/solid-uplot`, `deno add jsr:@dschz/solid-uplot`) is the same compiled browser build with the same API and types. JSR has no export conditions, so it lacks the `solid` condition that server rendering compiles from: for SSR, install from npm. Use 0.6.3 or later there: earlier JSR versions published uncompiled TypeScript source, which breaks in Node, Bun and Vite projects.
 
 ## 🎮 Live Demo
 
@@ -253,6 +256,31 @@ const ResponsiveChart = () => {
     </div>
   );
 };
+```
+
+## 🖥️ Server-Side Rendering
+
+`<SolidUplot>` works in server-rendered Solid 2.0 apps: `@solidjs/vite-plugin` with `ssr: true`, or its `start` mode. The plugin resolves the package's `solid` export condition and compiles the library for the server and the browser.
+
+uPlot draws on a canvas and needs the DOM, so the chart itself is created in the browser:
+
+- The server renders the wrapper (`id="${id}-root"`), your children and an empty chart container. With a fixed `width` and `height`, the container reserves that size, so the page does not shift when the chart mounts; with `autoResize`, it fills its parent.
+- After hydration, the chart is created in that container. `onCreate`, `onCursorMove` and plugin factories (tooltip, legend, your own) run in the browser only.
+- A chart without an `id` gets a generated one, and it is the same on the server and the client.
+
+Without the `solid` condition (other server setups, or the JSR package), the prebuilt build is browser-only and must not render on the server. Load it with `clientOnly`:
+
+```tsx
+import { clientOnly } from "@solidjs/web";
+
+const SolidUplot = clientOnly(() => import("@dschz/solid-uplot"), { export: "SolidUplot" });
+
+<SolidUplot
+  fallback={<div style={{ height: "300px" }} />}
+  width={600}
+  height={300}
+  data={data()}
+/>;
 ```
 
 ## 🔌 Enhanced Plugin System
@@ -993,6 +1021,7 @@ bus.setData((s) => {
 
 - Async props: `data`, `width`, `height` and the chart options accept pending async values, with no `<Loading>` boundary (see [Async Data](#-async-data)).
 - The package ships a `solid` export condition (the JSX-preserved source), so bundlers with Solid's compiler (`@solidjs/vite-plugin`) compile the library for your target; other tools keep using the prebuilt `import` build.
+- Server-side rendering: the component renders on the server and hydrates, and the chart container reserves the chart's size (see [Server-Side Rendering](#️-server-side-rendering)).
 
 ### Coming from 0.5.x?
 

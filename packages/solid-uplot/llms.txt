@@ -9,7 +9,8 @@ npm install @dschz/solid-uplot uplot solid-js @solidjs/web
 ```
 
 - tsconfig: `"jsx": "preserve"`, `"jsxImportSource": "@solidjs/web"`.
-- uPlot's stylesheet is imported by the component; no CSS import needed.
+- uPlot's stylesheet is imported by the component; no CSS import needed, but the bundler must
+  handle CSS imports (Vite does; esbuild emits a `.css` file the page must link).
 
 ```tsx
 import { SolidUplot } from "@dschz/solid-uplot";
@@ -42,7 +43,8 @@ const App = () => (
 - `@dschz/solid-uplot/utils`: `getSeriesData(u, options?)`, `getCursorData(u)`,
   `getColorString(fillOrStroke, fallback?)`, `getNewCalendarDayIndices(u)`; types `SeriesDatum`,
   `CursorData`, `GetSeriesDataOptions`.
-- All three entry points are also published on JSR.
+- All three entry points are also published on JSR, as the compiled browser build: no `solid`
+  export condition there, so server rendering needs the npm package.
 
 ## Props
 
@@ -63,7 +65,9 @@ const App = () => (
   pass `legend={{ show: true }}`.
 - `undefined` is a real value in Solid 2.0 `merge`: `width={undefined}` overrides the 600 default.
 
-DOM: `div.solid-uplot` (flex column) > children + `div.solid-uplot-chart` > `div.uplot`.
+DOM: `div.solid-uplot#${id}-root` (flex column) > children + `div.solid-uplot-chart` > `div.uplot#${id}`.
+`id` defaults to a generated, hydration-stable id. Tooltip root `#${id}-tooltip`, legend root
+`#${id}-legend` (override with the plugin's `id` option).
 
 ## What updates vs. what recreates
 
@@ -187,6 +191,17 @@ export const clicks = (): UplotPluginFactory<ClickBus> => ({ bus }) => {
   (from `solid-js`) first, or it reads stale state.
 - Reactive work inside a plugin (e.g. an effect on bus state) needs its own `createRoot`, disposed
   in the `destroy` hook.
+
+## Server rendering
+
+- Works through the `solid` export condition: `@solidjs/vite-plugin` with `ssr: true` (or its
+  `start` mode) compiles the library for server and browser.
+- The server renders the wrapper, children and an empty `div.solid-uplot-chart` that reserves
+  `min-width`/`min-height` = `width`/`height` (with `autoResize`: fills its parent). uPlot needs
+  the DOM: the chart is created after hydration; `onCreate`, `onCursorMove` and plugin factories
+  run in the browser only.
+- Without the `solid` condition (other setups, JSR), the prebuilt build is browser-only: wrap it,
+  `clientOnly(() => import("@dschz/solid-uplot"), { export: "SolidUplot" })` from `@solidjs/web`.
 
 ## Solid 2.0 reminders
 
