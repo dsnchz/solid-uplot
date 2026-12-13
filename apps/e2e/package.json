@@ -13,8 +13,8 @@
   "dependencies": {
     "@dschz/solid-uplot": "workspace:*",
     "@solidjs/router": "2.0.1",
-    "@solidjs/web": "2.0.4",
-    "solid-js": "2.0.4",
+    "@solidjs/web": "2.0.5",
+    "solid-js": "2.0.5",
     "uplot": "^1.6.32"
   },
   "devDependencies": {
@@ -24,6 +24,6 @@
     "@tailwindcss/vite": "4.3.5",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
-    "vite": "8.4.1"
+    "vite": "8.4.2"
   }
 }
