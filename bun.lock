@@ -61,7 +61,7 @@
     },
     "packages/solid-uplot": {
       "name": "@dschz/solid-uplot",
-      "version": "0.6.3",
+      "version": "1.0.0",
       "devDependencies": {
         "@dschz/tsconfig": "workspace:*",
         "@napi-rs/canvas": "1.2.1",
