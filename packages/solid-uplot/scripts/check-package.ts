@@ -7,11 +7,12 @@
  *   declaration import that resolved to a JS file and typed `OnCursorMoveParams` as `any`;
  * - checks every relative import in `dist/source` (the `solid` condition) names an existing
  *   file: webpack and other strict ESM resolvers reject extensionless and directory imports;
- * - dry-runs the JSR publish of `dist/jsr` with type-checking. Run in the package, the jsr CLI
- *   adds `--no-check` (it does for any directory with a package.json), so the dry run runs on
- *   a copy without one.
+ * - type-checks `dist/jsr` as JSR consumers do, with `deno check` and `jsr.json`'s import map,
+ *   and the same type probes. The jsr CLI does not type-check (0.15+ dropped it);
+ * - dry-runs the JSR publish of `dist/jsr` (module graph, slow types, published files).
  *
- * Run after `build`.
+ * The JSR checks run on a copy without a package.json, which Deno would resolve through
+ * instead of `jsr.json`. Run after `build`.
  */
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -23,26 +24,18 @@ import { $ } from "bun";
 const PEERS = ["solid-js", "@solidjs/web", "uplot"];
 
 const root = await mkdtemp(join(tmpdir(), "solid-uplot-check-"));
-// Not under `root`: the jsr CLI walks up to the nearest package.json, and the consumer's would
-// make it skip type-checking.
+// Not under `root`: Deno and the jsr CLI walk up to the nearest package.json.
 const jsr = await mkdtemp(join(tmpdir(), "solid-uplot-jsr-"));
 const failures: string[] = [];
+const bin = (name: string) => join(process.cwd(), "node_modules/.bin", name);
 
-try {
-  const packed = (await $`npm pack --silent --pack-destination ${root}`.text()).trim();
-  const installed = join(root, "node_modules/@dschz/solid-uplot");
-  await $`mkdir -p ${installed} && tar -xzf ${join(root, packed)} -C ${installed} --strip-components=1`;
-  for (const peer of PEERS) {
-    await $`mkdir -p ${dirname(join(root, "node_modules", peer))}`;
-    await symlink(join(process.cwd(), "node_modules", peer), join(root, "node_modules", peer));
-  }
+type Entries = Readonly<Record<"index" | "plugins" | "utils", string>>;
 
-  // Type probes stay inside uncalled functions: they assert types, never run.
-  await writeFile(
-    join(root, "consumer.ts"),
-    `import { createPluginBus, type OnCursorMoveParams, SolidUplot, type SolidUplotProps } from "@dschz/solid-uplot";
-import { focusSeries, legend, tooltip, type TooltipProps } from "@dschz/solid-uplot/plugins";
-import { getCursorData, getSeriesData, type SeriesDatum } from "@dschz/solid-uplot/utils";
+// Type probes stay inside uncalled functions: they assert types, never run.
+const consumer = (from: Entries) =>
+  `import { createPluginBus, type OnCursorMoveParams, SolidUplot, type SolidUplotProps } from "${from.index}";
+import { focusSeries, legend, tooltip, type TooltipProps } from "${from.plugins}";
+import { getCursorData, getSeriesData, type SeriesDatum } from "${from.utils}";
 
 export const used = [createPluginBus, SolidUplot, focusSeries, legend, tooltip, getCursorData, getSeriesData];
 export const props = (p: SolidUplotProps): SolidUplotProps => p;
@@ -55,11 +48,28 @@ export const probes = {
   tooltip: (p: TooltipProps): string => p.cursor.idx,
   datum: (d: SeriesDatum): string => d.label,
 };
-`,
+`;
+
+try {
+  const packed = (await $`npm pack --silent --pack-destination ${root}`.text()).trim();
+  const installed = join(root, "node_modules/@dschz/solid-uplot");
+  await $`mkdir -p ${installed} && tar -xzf ${join(root, packed)} -C ${installed} --strip-components=1`;
+  for (const peer of PEERS) {
+    await $`mkdir -p ${dirname(join(root, "node_modules", peer))}`;
+    await symlink(join(process.cwd(), "node_modules", peer), join(root, "node_modules", peer));
+  }
+
+  await writeFile(
+    join(root, "consumer.ts"),
+    consumer({
+      index: "@dschz/solid-uplot",
+      plugins: "@dschz/solid-uplot/plugins",
+      utils: "@dschz/solid-uplot/utils",
+    }),
   );
   await writeFile(join(root, "package.json"), `{ "type": "module" }\n`);
 
-  const tsc = join(process.cwd(), "node_modules/.bin/tsc");
+  const tsc = bin("tsc");
   for (const resolution of ["bundler", "nodenext"]) {
     const config = {
       compilerOptions: {
@@ -99,12 +109,43 @@ export const probes = {
   for (const file of ["jsr.json", "README.md", "CHANGELOG.md", "LICENSE", "llms.txt"]) {
     await cp(file, join(jsr, file));
   }
-  await symlink(join(process.cwd(), "node_modules"), join(jsr, "node_modules"));
-  const dryRun = await $`bunx jsr publish --dry-run --allow-dirty`.cwd(jsr).nothrow().quiet();
-  // Without ANSI colors (CI runners get colored output, which splits the "Check " marker).
-  const dryRunLog = Bun.stripANSI(`${dryRun.stdout}${dryRun.stderr}`);
-  if (dryRun.exitCode !== 0 || !dryRunLog.includes("Check ")) {
-    failures.push(`jsr publish --dry-run (type-checked), exit ${dryRun.exitCode}:\n${dryRunLog}`);
+  await writeFile(
+    join(jsr, "consumer.ts"),
+    consumer({
+      index: "./dist/jsr/index.js",
+      plugins: "./dist/jsr/plugins.js",
+      utils: "./dist/jsr/utils.js",
+    }),
+  );
+  // Each step must print its marker, so a tool that silently skips the work fails the check.
+  // Without ANSI colors: CI runners get colored output, which splits the markers.
+  const steps = [
+    {
+      name: "deno check (dist/jsr)",
+      marker: "Check ",
+      command: [
+        bin("deno"),
+        "check",
+        "--config",
+        "jsr.json",
+        "consumer.ts",
+        "dist/jsr/index.js",
+        "dist/jsr/plugins.js",
+        "dist/jsr/utils.js",
+      ],
+    },
+    {
+      name: "jsr publish --dry-run",
+      marker: "Checking for slow types",
+      command: [bin("jsr"), "publish", "--dry-run", "--allow-dirty"],
+    },
+  ];
+  for (const { name, marker, command } of steps) {
+    const result = await $`${command}`.cwd(jsr).nothrow().quiet();
+    const log = Bun.stripANSI(`${result.stdout}${result.stderr}`);
+    if (result.exitCode !== 0 || !log.includes(marker)) {
+      failures.push(`${name}, exit ${result.exitCode}:\n${log}`);
+    }
   }
 } finally {
   await rm(root, { recursive: true, force: true });
@@ -115,4 +156,6 @@ if (failures.length > 0) {
   console.error(`check-package failed:\n${failures.join("\n")}`);
   process.exit(1);
 }
-console.log("check-package: types (bundler, nodenext), dist/source imports, JSR dry run OK");
+console.log(
+  "check-package: types (bundler, nodenext), dist/source imports, JSR types (deno), JSR dry run OK",
+);
