@@ -31,7 +31,7 @@
 ```bash
 npm install solid-js @solidjs/web uplot @dschz/solid-uplot
 pnpm install solid-js @solidjs/web uplot @dschz/solid-uplot
-yarn install solid-js @solidjs/web uplot @dschz/solid-uplot
+yarn add solid-js @solidjs/web uplot @dschz/solid-uplot
 bun install solid-js @solidjs/web uplot @dschz/solid-uplot
 ```
 
