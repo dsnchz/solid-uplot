@@ -219,6 +219,7 @@ const data = createMemo(() => fetchSeries(range())); // returns a Promise
 - Async chart options (`series`, `axes`, `scales`, ...) delay chart creation until they have all loaded; async `width` / `height` use their defaults until they load.
 - The chart never suspends a surrounding `<Loading>`. Want a placeholder before the first data? Read the value under your own boundary: `<Loading fallback={<Spinner />}><Show when={data()}>{(d) => <SolidUplot data={d()} />}</Show></Loading>`.
 - Don't gate the chart on `isPending` (`<Show when={!isPending(() => data())}>`): that unmounts it on every refetch and builds a new chart when the data lands. Show an "updating" indicator next to the chart instead.
+- A rejected async prop (first load or refetch) throws to the nearest `<Errored>`, which replaces the chart with its fallback; `reset()` retries the failed source and brings the chart back with the new data. With no `<Errored>` boundary, Solid halts the app, as it does for any unhandled error, so wrap charts that take async props in one: `<Errored fallback={(err, reset) => <button onClick={reset}>Retry</button>}><SolidUplot data={data()} /></Errored>`.
 
 ## 📏 Responsive Sizing
 
