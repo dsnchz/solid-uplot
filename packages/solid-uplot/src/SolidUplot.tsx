@@ -152,9 +152,19 @@ const ABSENT: unique symbol = Symbol("absent");
  * async prop that has not loaded yet reads as {@link ABSENT} instead of throwing
  * `NotReadyError`. Nothing in the component suspends: the chart works with or without a
  * `<Loading>` boundary, and a refetch keeps the previous value until the new one lands.
+ * A rejected source still throws; see {@link escalate}.
  */
 const createGuard = <V,>(read: () => V, name: string) =>
   createMemo<V | typeof ABSENT>(read, { loadingValue: ABSENT, name: `SolidUplot.${name}` });
+
+/**
+ * Error arm of the effects that read guarded props. Without one, Solid only logs an effect's
+ * compute error (a rejected async prop) and skips the run; rethrowing sends it to the nearest
+ * `<Errored>` boundary, as a rejected async read in JSX would.
+ */
+const escalate = (error: unknown): never => {
+  throw error;
+};
 
 /**
  * A SolidJS wrapper component for uPlot charts with enhanced features
@@ -284,79 +294,85 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
       const current = config();
       return ready() && current !== ABSENT ? current : undefined;
     },
-    (current) => {
-      if (!current) return;
+    {
+      error: escalate,
+      effect: (current) => {
+        if (!current) return;
 
-      // Plugin factories may perform side effects (e.g. initializing plugin bus
-      // state), so they are invoked here in the apply phase — never in a
-      // tracked computation, where writes are illegal in Solid 2.0.
-      // Cursor tracking is installed first on every chart, so every other plugin can read
-      // `bus.data.cursor` — including during the same uPlot hook cascade.
-      const plugins: uPlot.Plugin[] = [
-        createCursorPlugin(current.bus),
-        ...current.plugins.map((plugin) =>
-          typeof plugin === "function" ? plugin({ bus: current.bus, owner }) : plugin,
-        ),
-      ];
+        // Plugin factories may perform side effects (e.g. initializing plugin bus
+        // state), so they are invoked here in the apply phase — never in a
+        // tracked computation, where writes are illegal in Solid 2.0.
+        // Cursor tracking is installed first on every chart, so every other plugin can read
+        // `bus.data.cursor` — including during the same uPlot hook cascade.
+        const plugins: uPlot.Plugin[] = [
+          createCursorPlugin(current.bus),
+          ...current.plugins.map((plugin) =>
+            typeof plugin === "function" ? plugin({ bus: current.bus, owner }) : plugin,
+          ),
+        ];
 
-      // Add internal cursor move plugin if callback is provided
-      if (current.onCursorMove) {
-        plugins.push(createCursorMovePlugin(current.onCursorMove));
-      }
-
-      // Guards never throw, so these untracked reads are safe: a never-loaded value
-      // reads ABSENT and a refetching one keeps its previous value.
-      const sizeNow = untrack(size);
-      const updateNow = untrack(update);
-
-      const getInitialSize = () => {
-        if (current.autoResize) {
-          // For autoResize, use container dimensions if available.
-          // Fallback to the defaults for initial uPlot construction only —
-          // the ResizeObserver will immediately correct to actual size.
-          const rect = container.getBoundingClientRect();
-          return {
-            width: rect.width > 0 ? Math.floor(rect.width) : DEFAULT_WIDTH,
-            height: rect.height > 0 ? Math.floor(rect.height) : DEFAULT_HEIGHT,
-          };
+        // Add internal cursor move plugin if callback is provided
+        if (current.onCursorMove) {
+          plugins.push(createCursorMovePlugin(current.onCursorMove));
         }
-        return sizeNow === ABSENT ? { width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT } : sizeNow;
-      };
 
-      const initialSize = getInitialSize();
-      const initialData = updateNow === ABSENT ? ([] as uPlot.AlignedData) : updateNow.data;
+        // Guards never throw, so these untracked reads are safe: a never-loaded value
+        // reads ABSENT and a refetching one keeps its previous value.
+        const sizeNow = untrack(size);
+        const updateNow = untrack(update);
 
-      const instance = new uPlot(
-        {
-          ...current.options,
-          ...initialSize,
-          plugins,
-        },
-        initialData,
-        container,
-      );
+        const getInitialSize = () => {
+          if (current.autoResize) {
+            // For autoResize, use container dimensions if available.
+            // Fallback to the defaults for initial uPlot construction only —
+            // the ResizeObserver will immediately correct to actual size.
+            const rect = container.getBoundingClientRect();
+            return {
+              width: rect.width > 0 ? Math.floor(rect.width) : DEFAULT_WIDTH,
+              height: rect.height > 0 ? Math.floor(rect.height) : DEFAULT_HEIGHT,
+            };
+          }
+          return sizeNow === ABSENT ? { width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT } : sizeNow;
+        };
 
-      appliedUpdate = updateNow === ABSENT ? { data: initialData } : updateNow;
-      appliedSize = initialSize;
+        const initialSize = getInitialSize();
+        const initialData = updateNow === ABSENT ? ([] as uPlot.AlignedData) : updateNow.data;
 
-      untrack(() => _props.onCreate)?.(instance, { seriesData: getSeriesData(instance) });
+        const instance = new uPlot(
+          {
+            ...current.options,
+            ...initialSize,
+            plugins,
+          },
+          initialData,
+          container,
+        );
 
-      setChart({ u: instance, autoResize: current.autoResize });
+        appliedUpdate = updateNow === ABSENT ? { data: initialData } : updateNow;
+        appliedSize = initialSize;
 
-      return () => {
-        instance.destroy();
-      };
+        untrack(() => _props.onCreate)?.(instance, { seriesData: getSeriesData(instance) });
+
+        setChart({ u: instance, autoResize: current.autoResize });
+
+        return () => {
+          instance.destroy();
+        };
+      },
     },
     { name: "SolidUplot.create" },
   );
 
   createEffect(
     () => ({ current: chart(), next: size() }),
-    ({ current, next }) => {
-      if (!current || current.autoResize || next === ABSENT) return;
-      if (next.width === appliedSize?.width && next.height === appliedSize?.height) return;
-      appliedSize = next;
-      current.u.setSize(next);
+    {
+      error: escalate,
+      effect: ({ current, next }) => {
+        if (!current || current.autoResize || next === ABSENT) return;
+        if (next.width === appliedSize?.width && next.height === appliedSize?.height) return;
+        appliedSize = next;
+        current.u.setSize(next);
+      },
     },
     { name: "SolidUplot.size" },
   );
@@ -397,13 +413,16 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
 
   createEffect(
     () => ({ current: chart(), next: update() }),
-    ({ current, next }) => {
-      if (!current || next === ABSENT) return;
-      if (next.data === appliedUpdate?.data && next.resetScales === appliedUpdate.resetScales) {
-        return;
-      }
-      appliedUpdate = next;
-      current.u.setData(next.data, next.resetScales);
+    {
+      error: escalate,
+      effect: ({ current, next }) => {
+        if (!current || next === ABSENT) return;
+        if (next.data === appliedUpdate?.data && next.resetScales === appliedUpdate.resetScales) {
+          return;
+        }
+        appliedUpdate = next;
+        current.u.setData(next.data, next.resetScales);
+      },
     },
     { name: "SolidUplot.data" },
   );

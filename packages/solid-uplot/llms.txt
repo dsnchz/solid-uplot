@@ -103,6 +103,10 @@ const data = createMemo(() => fetchSeries(range())); // returns a Promise
 - Don't gate the chart on `isPending` (`<Show when={!isPending(() => data())}>`): that unmounts
   it on every refetch and builds a new chart when the data lands. Render the "updating" indicator
   next to the chart instead.
+- A rejected async prop (first load or refetch) throws to the nearest `<Errored>`, which replaces
+  the chart with its fallback; `reset()` retries the failed source and brings the chart back with
+  the new data. With no `<Errored>` boundary, Solid halts the app, as for any unhandled error:
+  wrap charts that take async props in `<Errored>`.
 - Presentational props rendered as JSX (`class`, `style`, `children`) follow normal Solid rules:
   a pending value there suspends to the nearest `<Loading>`.
 
