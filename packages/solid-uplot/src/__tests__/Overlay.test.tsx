@@ -211,6 +211,113 @@ describe("COMPONENT: <Overlay />", () => {
     expect(contentRenders).toBe(1);
   });
 
+  describe("plain JSX children", () => {
+    // A self-contained component: it reads the chart itself instead of receiving `pos`.
+    let renders = 0;
+    const PinnedAt5 = () => {
+      renders++;
+      const chart = useChart();
+      return <div data-testid="pinned" style={{ left: `${chart()!.pos.x(5)}px` }} />;
+    };
+
+    test("render in the layer it is given", async () => {
+      render(() => (
+        <SolidUplot width={600} height={300} data={DATA} series={SERIES} scales={SCALES}>
+          <Overlay>
+            <span data-testid="over-child" />
+          </Overlay>
+          <Overlay layer="under">
+            <span data-testid="under-child" />
+          </Overlay>
+        </SolidUplot>
+      ));
+      await waitFor(() =>
+        expect(document.querySelector('[data-testid="over-child"]')).not.toBeNull(),
+      );
+
+      expect(
+        document.querySelector('[data-testid="over-child"]')!.closest(".u-over"),
+      ).not.toBeNull();
+      expect(
+        document.querySelector('[data-testid="under-child"]')!.closest(".u-under"),
+      ).not.toBeNull();
+    });
+
+    test("a component child reads positions with useChart() and follows zoom", async () => {
+      let u!: uPlot;
+      render(() => (
+        <SolidUplot
+          width={600}
+          height={300}
+          data={DATA}
+          series={SERIES}
+          scales={SCALES}
+          onCreate={(c) => (u = c)}
+        >
+          <Overlay>
+            <PinnedAt5 />
+          </Overlay>
+        </SolidUplot>
+      ));
+      await waitFor(() => expect(document.querySelector('[data-testid="pinned"]')).not.toBeNull());
+
+      expect(leftOf("pinned")).toBeCloseTo(plotWidth(u) / 2, 5);
+
+      u.setScale("x", { min: 5, max: 15 });
+      await settle();
+      expect(leftOf("pinned")).toBeCloseTo(0, 5);
+    });
+
+    test("a component child moves to a recreated chart without rendering again", async () => {
+      renders = 0;
+      const created: uPlot[] = [];
+      const [scales, setScales] = createSignal(SCALES);
+      render(() => (
+        <SolidUplot
+          width={600}
+          height={300}
+          data={DATA}
+          series={SERIES}
+          scales={scales()}
+          onCreate={(c) => created.push(c)}
+        >
+          <Overlay>
+            <PinnedAt5 />
+          </Overlay>
+        </SolidUplot>
+      ));
+      await waitFor(() => expect(document.querySelector('[data-testid="pinned"]')).not.toBeNull());
+
+      setScales({ ...SCALES, x: { time: false, auto: false, range: [0, 20] } });
+      await waitFor(() => expect(created).toHaveLength(2));
+      await settle();
+
+      const pinned = document.querySelectorAll('[data-testid="pinned"]');
+      expect(pinned).toHaveLength(1);
+      expect(created[1]!.over.contains(pinned[0]!)).toBe(true);
+      expect(leftOf("pinned")).toBeCloseTo(plotWidth(created[1]!) / 4, 5);
+      expect(renders).toBe(1);
+    });
+
+    test("a zero-argument function is an ordinary reactive child", async () => {
+      const [open, setOpen] = createSignal(false);
+      render(() => (
+        // The function's result depends on a signal: it must re-run, not be called once.
+        <SolidUplot width={600} height={300} data={DATA} series={SERIES} scales={SCALES}>
+          <Overlay>
+            {() => (open() ? <span data-testid="open" /> : <span data-testid="closed" />)}
+          </Overlay>
+        </SolidUplot>
+      ));
+      await waitFor(() => expect(document.querySelector('[data-testid="closed"]')).not.toBeNull());
+
+      setOpen(true);
+      await settle();
+      expect(document.querySelector('[data-testid="open"]')).not.toBeNull();
+      expect(document.querySelector('[data-testid="closed"]')).toBeNull();
+    });
+  });
+
   test("useChart() reads the chart inside <SolidUplot> and throws outside it", async () => {
     let seen: uPlot | undefined;
     const Probe = () => {

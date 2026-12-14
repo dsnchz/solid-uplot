@@ -106,22 +106,31 @@ export type OverlayProps = {
   readonly class?: string;
   /** Styles for the overlay layer element, merged over its positioning styles. */
   readonly style?: JSX.CSSProperties;
-  /** Renders the overlay content, positioned with `pos`. */
-  readonly children: (pos: ChartPositions) => JSX.Element;
+  /**
+   * The overlay content: a function that receives `pos` to place content by data value, or plain
+   * JSX (components inside can read the chart with `useChart()`).
+   */
+  readonly children: JSX.Element | ((pos: ChartPositions) => JSX.Element);
 };
 
 /**
- * Renders Solid UI on the chart's plotting area, positioned by data value. Use inside
- * `<SolidUplot>`.
+ * Renders Solid UI on the chart's plotting area. Use inside `<SolidUplot>`.
  *
  * The layer covers exactly the plotting area and clips its content to it. It ignores the pointer
  * (`pointer-events: none`), so it never takes the cursor from the chart; give an element
  * `pointer-events: auto` to make it interactive (`layer="over"` only).
  *
+ * Children are either a function of `pos`, for content placed by data value, or plain JSX, for
+ * self-contained components (a legend, your own annotations) that read the chart with
+ * `useChart()`. As with `<Show>`, a function child taking an argument receives `pos`.
+ *
  * ```tsx
  * <SolidUplot data={data} series={series}>
  *   <Overlay>
  *     {(pos) => <div class="threshold" style={{ top: `${pos.y(80)}px` }} />}
+ *   </Overlay>
+ *   <Overlay>
+ *     <MyLegend />
  *   </Overlay>
  * </SolidUplot>
  * ```
@@ -150,7 +159,14 @@ export const Overlay = (props: OverlayProps): JSX.Element => {
             ...props.style,
           }}
         >
-          {props.children(untrack(chart)!.pos)}
+          {untrack(() => {
+            // Read once, inside the layer: plain JSX is created here, under the chart's owner.
+            const children = props.children;
+            return typeof children === "function" && children.length > 0
+              ? (children as (pos: ChartPositions) => JSX.Element)(chart()!.pos)
+              : // A zero-argument function is an ordinary reactive child, as anywhere in JSX.
+                (children as JSX.Element);
+          })}
         </div>
       </Portal>
     </Show>
