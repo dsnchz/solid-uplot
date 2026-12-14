@@ -11,7 +11,11 @@ import {
   type SolidUplotPluginBus,
   type UplotPluginFactory,
 } from "../createPluginBus.ts";
-import { focusSeries, type FocusSeriesPluginMessageBus } from "../plugins/focusSeries.ts";
+import {
+  focusSeries,
+  type FocusSeriesPluginMessageBus,
+  type FocusSeriesPluginOptions,
+} from "../plugins/focusSeries.ts";
 import { legend, type LegendProps } from "../plugins/legend.tsx";
 import { tooltip, type TooltipProps } from "../plugins/tooltip.tsx";
 import { SolidUplot } from "../SolidUplot.tsx";
@@ -746,7 +750,10 @@ describe("PLUGIN: focusSeries paints", () => {
   const S2 = 50;
   const BETWEEN = 30; // 20 units from S1 and S2: ~50px on this chart, far past pxThreshold 5
 
-  const renderFlatChart = async (bus = createPluginBus<FocusSeriesPluginMessageBus>()) => {
+  const renderFlatChart = async (
+    bus = createPluginBus<FocusSeriesPluginMessageBus>(),
+    options: FocusSeriesPluginOptions = {},
+  ) => {
     let u!: uPlot;
     let paints = 0;
 
@@ -764,7 +771,7 @@ describe("PLUGIN: focusSeries paints", () => {
         scales={{ x: { time: false }, y: { range: [0, 100] } }}
         pluginBus={bus}
         plugins={[
-          focusSeries({ pxThreshold: 5 }),
+          focusSeries({ pxThreshold: 5, ...options }),
           {
             hooks: {
               draw: () => {
@@ -878,6 +885,83 @@ describe("PLUGIN: focusSeries paints", () => {
     for (const x of [4, 5]) await moveTo(source.u(), x, S2);
     expect(alphas(mirror.u())).toEqual([0.1, 1, 0.1]);
     expect(mirror.paints() - before).toBe(2);
+  });
+
+  test("a shouldRedrawOnBusUpdate that reads cursor positions re-runs every move, but the mirror paints once", async () => {
+    const bus = createPluginBus<FocusSeriesPluginMessageBus>();
+    const runs: number[] = [];
+    const source = await renderFlatChart(bus);
+    const mirror = await renderFlatChart(bus, {
+      shouldRedrawOnBusUpdate: ({ cursor }) => {
+        const left = cursor.sourceId ? cursor.state[cursor.sourceId]?.position.left : undefined;
+        if (left != null) runs.push(left);
+        return true;
+      },
+    });
+
+    await enter(source.u());
+    const before = mirror.paints();
+    for (const x of [1, 2, 3, 4, 5]) await moveTo(source.u(), x, S1);
+
+    // One run per move (the callback read each new position)...
+    expect(runs.slice(-5)).toEqual([1, 2, 3, 4, 5].map((x) => source.u().valToPos(x, "x")));
+    // ...but focus changed once, so the mirror painted once.
+    expect(mirror.paints() - before).toBe(1);
+    expect(alphas(mirror.u())).toEqual([1, 0.1, 0.1]);
+  });
+});
+
+describe("PROP: onCursorMove", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  test("reports the hovered data point on each move, and nothing once the pointer leaves", async () => {
+    let u!: uPlot;
+    const onCursorMove = vi.fn();
+
+    render(() => (
+      <SolidUplot
+        id="cursor-move-chart"
+        width={600}
+        height={300}
+        data={[
+          [10, 20, 30, 40, 50],
+          [1, 2, 3, 4, 5],
+        ]}
+        series={[{}, { label: "Load", stroke: "red" }]}
+        scales={{ x: { time: false } }}
+        onCursorMove={onCursorMove}
+        onCreate={(chart) => {
+          u = chart;
+        }}
+      />
+    ));
+    await waitFor(() => expect(u).toBeDefined());
+
+    const moveToX = async (x: number) => {
+      u.over.dispatchEvent(
+        new MouseEvent("mousemove", { bubbles: true, clientX: u.valToPos(x, "x"), clientY: 50 }),
+      );
+      await settle();
+    };
+
+    u.over.dispatchEvent(new MouseEvent("mouseenter"));
+    await moveToX(30);
+    await moveToX(50);
+
+    expect(onCursorMove).toHaveBeenCalledTimes(2);
+    const [first, second] = onCursorMove.mock.calls.map(([params]) => params);
+    expect(first.u).toBe(u);
+    expect(first.cursor).toMatchObject({ plotId: "cursor-move-chart", idx: 2, xValue: 30 });
+    expect(second.cursor).toMatchObject({ plotId: "cursor-move-chart", idx: 4, xValue: 50 });
+    expect(second.seriesData.map((d: { label: string }) => d.label)).toEqual(["Load"]);
+
+    u.over.dispatchEvent(new MouseEvent("mouseleave"));
+    await settle();
+    expect(onCursorMove).toHaveBeenCalledTimes(2);
   });
 });
 
