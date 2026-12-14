@@ -726,7 +726,9 @@ type FocusSeriesPluginOptions = {
   unfocusedAlpha?: number; // default: 0.1
   focusedAlpha?: number; // default: 1
   rebuildPaths?: boolean; // default: false
-  // Extra redraw condition for the charts that are not the cursor source
+  // Extra condition for applying bus focus on charts that are not the cursor source.
+  // Its bus reads are tracked: reading cursor positions re-runs it on every move
+  // (the chart still repaints only when its focused series change).
   shouldRedrawOnBusUpdate?: (params: {
     u: uPlot;
     cursor: CursorPluginMessage;

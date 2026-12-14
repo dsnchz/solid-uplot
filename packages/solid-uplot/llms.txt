@@ -147,7 +147,9 @@ const bus = createPluginBus<FocusSeriesPluginMessageBus>(); // cursor state is b
   add `CursorPluginMessageBus`, it is always included.
 - `focusSeries(options)`: dims series away from the cursor and mirrors focus to other charts on
   the bus. Options: `pxThreshold` (5), `unfocusedAlpha` (0.1), `focusedAlpha` (1), `rebuildPaths`
-  (false), `shouldRedrawOnBusUpdate({ u, cursor, focusSeries })`.
+  (false), `shouldRedrawOnBusUpdate({ u, cursor, focusSeries })` (its bus reads are tracked:
+  reading cursor positions re-runs it every move). A chart repaints only when its focused
+  series change.
 - `tooltip(Component, options)`: renders `Component` with `{ u, cursor, seriesData,
   focusedSeries }` while the cursor is over the chart. Options: `placement`
   (`"top-left"` default, `"top-right"`, `"bottom-left"`, `"bottom-right"`), `fixed` (use inside

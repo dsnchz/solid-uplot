@@ -137,14 +137,17 @@ export type FocusSeriesPluginOptions = {
   readonly rebuildPaths?: boolean;
 
   /**
+   * Decides whether a chart that is not under the pointer applies focus from the bus. It is an
+   * additional condition to `cursor.sourceId !== u.root.id`, which always applies first so the
+   * source chart does not redraw twice.
    *
-   * For charts that are configured with this plugin, this callback is used to determine if the chart
-   * should redraw when the plugin bus updates. It is an additional condition to the base condition `cursor.sourceId !== u.root.id`
-   * which is always applied first to prevent the source chart from redrawing twice.
+   * Use it to filter, for example to react only to specific source charts.
    *
-   * This can be used to add filtering logic, such as only reacting to specific source charts.
+   * Bus reads inside the callback are tracked: it re-runs whenever a value it reads changes.
+   * Reading `cursor.state` positions makes it run on every pointer move. That costs only the
+   * callback: the chart still repaints only when its focused series change.
    *
-   * @default undefined (always redraw for non-source charts)
+   * @default undefined (non-source charts always apply focus from the bus)
    */
   readonly shouldRedrawOnBusUpdate?: (params: {
     /** The current chart instance (the one evaluating whether to redraw) */
