@@ -2,7 +2,7 @@ import { captureArtifact } from "@solidjs/diagnostics";
 import { cleanup, render, waitFor } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
 import type { Component } from "solid-js";
-import { createSignal, flush, For } from "solid-js";
+import { createEffect, createSignal, flush, For } from "solid-js";
 import uPlot from "uplot";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -521,6 +521,95 @@ describe("CURSOR (built in)", () => {
     await waitFor(() =>
       expect(document.querySelector('[data-testid="tip-value"]')).toHaveTextContent("8"),
     );
+  });
+
+  // Solid's dev diagnostics flag a store object replaced by a fresh copy of mostly the same
+  // values. Consumers see these in their console, attributed to the chart, so cursor tracking
+  // must update its state in place even when nothing reads it.
+  test("cursor moves update the bus in place, raising no diagnostics", async () => {
+    let chart!: uPlot;
+    const bus = createPluginBus();
+
+    const { artifact } = await captureArtifact(async () => {
+      render(() => (
+        <SolidUplot
+          id="in-place"
+          width={600}
+          height={300}
+          data={[
+            [1, 2, 3],
+            [4, 5, 6],
+          ]}
+          series={[{}, { label: "A" }]}
+          scales={{ x: { time: false } }}
+          pluginBus={bus}
+          onCreate={(u) => (chart = u)}
+        />
+      ));
+      await waitFor(() => expect(chart).toBeDefined());
+
+      chart.over.dispatchEvent(new MouseEvent("mouseenter"));
+      // Vertical moves (same point, new top), then horizontal ones (new point).
+      for (const [clientX, clientY] of [
+        [200, 50],
+        [200, 60],
+        [200, 70],
+        [300, 70],
+        [500, 70],
+      ] as const) {
+        chart.over.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX, clientY }));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+    });
+
+    expect(bus.data.cursor.state["in-place"]?.position).toEqual({ left: 500, top: 70 });
+    expect(artifact).toHaveNoDiagnostics();
+  });
+
+  test("a reader of position.left re-runs only when the pointer moves horizontally", async () => {
+    let chart!: uPlot;
+    const bus = createPluginBus();
+    const lefts: (number | undefined)[] = [];
+
+    render(() => {
+      createEffect(
+        () => bus.data.cursor.state["left-reader"]?.position.left,
+        (left) => {
+          lefts.push(left);
+        },
+      );
+      return (
+        <SolidUplot
+          id="left-reader"
+          width={600}
+          height={300}
+          data={[
+            [1, 2, 3],
+            [4, 5, 6],
+          ]}
+          series={[{}, { label: "A" }]}
+          scales={{ x: { time: false } }}
+          pluginBus={bus}
+          onCreate={(u) => (chart = u)}
+        />
+      );
+    });
+    await waitFor(() => expect(chart).toBeDefined());
+
+    chart.over.dispatchEvent(new MouseEvent("mouseenter"));
+    for (const [clientX, clientY] of [
+      [200, 50],
+      [200, 60],
+      [200, 70],
+      [200, 80],
+      [300, 80],
+    ] as const) {
+      chart.over.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX, clientY }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+
+    // One run per distinct left: the three vertical moves at x = 200 run nothing.
+    expect(lefts.filter((left) => left !== undefined)).toEqual([200, 300]);
   });
 });
 

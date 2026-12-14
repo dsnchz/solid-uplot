@@ -1,4 +1,4 @@
-import { flush, reconcile } from "solid-js";
+import { flush } from "solid-js";
 import type uPlot from "uplot";
 
 import type { SolidUplotPluginBus, VoidStruct } from "./createPluginBus.ts";
@@ -46,14 +46,20 @@ export const createCursorPlugin = <T extends VoidStruct>(
   let pointerEnter: () => void;
   let pointerLeave: () => void;
 
-  // Merge the new cursor data into the existing entry, so a reader of `position.left`
-  // re-runs only when that value moved (a fresh object would re-run every reader).
+  // Write the new cursor data onto the existing entry leaf by leaf, so a reader of
+  // `position.left` re-runs only when that value moved. Never swap in a fresh object: even
+  // where nothing reads it (when `reconcile` would replace it whole), Solid's dev diagnostics
+  // report the swap in the consumer's console.
   const writeCursorState = (u: uPlot) => {
     bus.setData((s) => {
       const next = getCursorData(u);
       const current = s.cursor.state[u.root.id];
-      if (next && current) reconcile(next, "plotId")(current);
-      else s.cursor.state[u.root.id] = next;
+      if (!next || !current) {
+        s.cursor.state[u.root.id] = next;
+        return;
+      }
+      Object.assign(current, { idx: next.idx, xValue: next.xValue, visible: next.visible });
+      Object.assign(current.position, next.position);
     });
   };
 
