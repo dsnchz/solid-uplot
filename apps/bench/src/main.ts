@@ -161,3 +161,15 @@ const run = async (): Promise<RunResult> => {
 };
 
 window.__bench = { run };
+
+// `?inspect`: mount the scenario and leave it on screen, to check it by eye or from a script.
+if (new URLSearchParams(location.search).has("inspect")) {
+  const { lib, scenario } = fromQuery(location.search);
+  const mount: MountFn = lib === "uplot" ? mountUplot : mountSolid;
+  mount(
+    document.getElementById("root")!,
+    scenario,
+    createStream(scenario.series).initial(),
+    () => {},
+  );
+}

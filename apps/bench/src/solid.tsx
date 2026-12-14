@@ -2,6 +2,8 @@ import { createPluginBus, SolidUplot, type SolidUplotPlugin } from "@dschz/solid
 import {
   focusSeries,
   type FocusSeriesPluginMessageBus,
+  legend,
+  type LegendProps,
   tooltip,
   type TooltipProps,
 } from "@dschz/solid-uplot/plugins";
@@ -10,6 +12,7 @@ import { type Component, createSignal, For } from "solid-js";
 import type uPlot from "uplot";
 
 import { FOCUS_PX, HEIGHT, type MountFn, sharedOptions, UNFOCUSED_ALPHA, WIDTH } from "./charts.ts";
+import { hasFocus } from "./scenarios.ts";
 
 /** A small but realistic tooltip: the hovered index and the first few series values. */
 const Tip: Component<TooltipProps> = (props) => (
@@ -32,6 +35,30 @@ const Tip: Component<TooltipProps> = (props) => (
   </div>
 );
 
+/** Like uPlot's built-in legend: the x value and every series' value at the cursor. */
+const LegendTable: Component<LegendProps> = (props) => {
+  const idx = () => props.bus.data.cursor.state[props.u.root.id]?.idx;
+
+  return (
+    <table style={{ background: "white", font: "12px sans-serif" }}>
+      <tbody>
+        <tr>
+          <th>x</th>
+          <td>{props.u.data[0][idx() ?? -1] ?? "--"}</td>
+        </tr>
+        <For each={props.seriesData}>
+          {(s) => (
+            <tr>
+              <th>{s.label}</th>
+              <td>{props.u.data[s.seriesIdx]?.[idx() ?? -1]?.toFixed(2) ?? "--"}</td>
+            </tr>
+          )}
+        </For>
+      </tbody>
+    </table>
+  );
+};
+
 export const mountSolid: MountFn = (container, s, data, onPaint) => {
   const bus = createPluginBus<FocusSeriesPluginMessageBus>();
   const [chartData, setChartData] = createSignal<uPlot.AlignedData>(data);
@@ -39,10 +66,11 @@ export const mountSolid: MountFn = (container, s, data, onPaint) => {
 
   const plugins: SolidUplotPlugin<FocusSeriesPluginMessageBus>[] = [
     { hooks: { draw: onPaint } },
-    ...(s.plugins === "none"
-      ? []
-      : [focusSeries({ pxThreshold: FOCUS_PX, unfocusedAlpha: UNFOCUSED_ALPHA })]),
+    ...(hasFocus(s.plugins)
+      ? [focusSeries({ pxThreshold: FOCUS_PX, unfocusedAlpha: UNFOCUSED_ALPHA })]
+      : []),
     ...(s.plugins === "focus+tooltip" ? [tooltip(Tip)] : []),
+    ...(s.plugins === "legend" ? [legend(LegendTable)] : []),
   ];
 
   const dispose = render(

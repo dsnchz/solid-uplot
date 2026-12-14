@@ -3,7 +3,9 @@
 
 export type Lib = "uplot" | "solid";
 export type Family = "hover" | "mount" | "update";
-export type PluginSet = "none" | "focus" | "focus+tooltip";
+export type PluginSet = "none" | "focus" | "focus+tooltip" | "legend";
+
+export const hasFocus = (plugins: PluginSet) => plugins.startsWith("focus");
 
 export type Scenario = {
   readonly family: Family;
@@ -27,7 +29,7 @@ export const LIBS: readonly Lib[] = ["uplot", "solid"];
 export const SCENARIOS: readonly Scenario[] = [
   ...[1, 10, 100].flatMap((series) =>
     [1, 4].flatMap((charts) =>
-      (["none", "focus", "focus+tooltip"] as const).map((plugins): Scenario => ({
+      (["none", "focus", "focus+tooltip", "legend"] as const).map((plugins): Scenario => ({
         family: "hover",
         series,
         charts,
@@ -36,7 +38,14 @@ export const SCENARIOS: readonly Scenario[] = [
     ),
   ),
   ...[10, 100].flatMap((series) =>
-    [1, 4].map((charts): Scenario => ({ family: "mount", series, charts, plugins: "none" })),
+    [1, 4].flatMap((charts) =>
+      (["none", "legend"] as const).map((plugins): Scenario => ({
+        family: "mount",
+        series,
+        charts,
+        plugins,
+      })),
+    ),
   ),
   ...[10, 100].map((series): Scenario => ({
     family: "update",

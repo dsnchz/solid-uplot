@@ -6,6 +6,9 @@
 //   bun run bench -- --compare before     adds a before → now table
 //   bun run bench -- --rounds 5           more alternating rounds (default 3)
 //
+// To look at one scenario: `bun run dev` in apps/bench, then open
+//   /?inspect&lib=solid&family=hover&series=10&charts=4&plugins=legend
+//
 // Timings are machine-specific: compare runs from the same machine, and read the
 // solid/uPlot ratio (measured side by side in one run) as the portable number.
 

@@ -2,7 +2,7 @@ import "uplot/dist/uPlot.min.css";
 
 import uPlot from "uplot";
 
-import type { Scenario } from "./scenarios.ts";
+import { hasFocus, type Scenario } from "./scenarios.ts";
 
 export const POINTS = 500;
 export const WIDTH = 800;
@@ -89,7 +89,7 @@ export const sharedOptions = (s: Scenario): Omit<uPlot.Options, "width" | "heigh
 
 /** Raw uPlot, configured the way a user would get the same behavior without the wrapper. */
 export const mountUplot: MountFn = (container, s, data, onPaint) => {
-  const focus = s.plugins !== "none";
+  const focus = hasFocus(s.plugins);
   const base = sharedOptions(s);
   const charts = Array.from({ length: s.charts }, () => {
     const el = container.appendChild(document.createElement("div"));
@@ -105,6 +105,9 @@ export const mountUplot: MountFn = (container, s, data, onPaint) => {
           ...(s.charts > 1 && { sync: { key: SYNC_KEY, setSeries: focus } }),
         },
         ...(focus && { focus: { alpha: UNFOCUSED_ALPHA } }),
+        // uPlot's built-in legend: a row per series with its value at the cursor, updated on
+        // every move. The solid side renders the same rows through the legend plugin.
+        ...(s.plugins === "legend" && { legend: { show: true } }),
         hooks: { draw: [onPaint] },
       },
       data,
