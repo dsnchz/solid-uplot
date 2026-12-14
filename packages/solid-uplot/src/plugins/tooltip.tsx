@@ -3,15 +3,17 @@ import { type Component, createSignal, merge, omit, runWithOwner, Show } from "s
 import type uPlot from "uplot";
 
 import type { UplotPluginFactory } from "../createPluginBus.ts";
+import {
+  createElementSize,
+  type TooltipCursorPlacement,
+  tooltipPosition,
+} from "../tooltipPosition.ts";
 import type { CursorData } from "../utils/getCursorData.ts";
 import { getSeriesData, type SeriesDatum } from "../utils/getSeriesData.ts";
 import type { FocusSeriesPluginMessageBus } from "./focusSeries.ts";
 import type { FocusSeriesPluginMessage } from "./focusSeries.ts";
 
-/**
- * Defines the preferred placement of the tooltip relative to the cursor position.
- */
-export type TooltipCursorPlacement = "top-left" | "top-right" | "bottom-left" | "bottom-right";
+export type { TooltipCursorPlacement };
 
 /**
  * Props passed to the custom tooltip SolidJS component.
@@ -20,6 +22,8 @@ export type TooltipCursorPlacement = "top-left" | "top-right" | "bottom-left" | 
  * ensuring it always receives the latest cursor data from the cursor plugin via
  * the plugin bus system. This creates a reactive data flow where cursor movements
  * immediately trigger tooltip updates with fresh position and data information.
+ *
+ * @deprecated For the deprecated `tooltip()` plugin. Use the `<Tooltip>` child component from `@dschz/solid-uplot` instead: `<Tooltip {...options}>{(cursor) => <MyTooltip idx={cursor().idx} />}</Tooltip>`, with the content reading the chart through `useUplot()`. Showing or hiding it leaves the chart alone, while changing `plugins` recreates it.
  */
 export type TooltipProps = {
   /** The uPlot instance for accessing chart configuration and data */
@@ -111,67 +115,10 @@ type TooltipConfigOptions = {
   };
 };
 
-const TOOLTIP_OFFSET_X = 8;
-const TOOLTIP_OFFSET_Y = 8;
-
-const getTooltipPosition = (
-  placement: TooltipCursorPlacement,
-  left: number,
-  top: number,
-  tooltipWidth: number,
-  tooltipHeight: number,
-  rootOffset: { left: number; top: number },
-): { left: number; top: number } => {
-  const baseX = placement.includes("left")
-    ? left - tooltipWidth - TOOLTIP_OFFSET_X
-    : left + TOOLTIP_OFFSET_X;
-  const baseY = placement.includes("top")
-    ? top - tooltipHeight - TOOLTIP_OFFSET_Y
-    : top + TOOLTIP_OFFSET_Y;
-
-  // Convert to viewport coordinates for overflow detection.
-  // For fixed positioning: coordinates are already viewport-relative (rootOffset is {0,0}).
-  // For absolute positioning: coordinates are container-relative,
-  // so add the container's viewport offset to get viewport coordinates.
-  const viewportX = baseX + rootOffset.left;
-  const viewportY = baseY + rootOffset.top;
-
-  const overflowsLeft = viewportX < 0;
-  const overflowsRight = viewportX + tooltipWidth > window.innerWidth;
-  const overflowsTop = viewportY < 0;
-  const overflowsBottom = viewportY + tooltipHeight > window.innerHeight;
-
-  let flipX = false;
-  let flipY = false;
-
-  if (placement.includes("left") && overflowsLeft) flipX = true;
-  if (placement.includes("right") && overflowsRight) flipX = true;
-  if (placement.includes("top") && overflowsTop) flipY = true;
-  if (placement.includes("bottom") && overflowsBottom) flipY = true;
-
-  // Adjust directions AFTER flips
-  const finalX =
-    flipX && placement.includes("left")
-      ? left + TOOLTIP_OFFSET_X // was left-aligned, flip to right
-      : flipX && placement.includes("right")
-        ? left - tooltipWidth - TOOLTIP_OFFSET_X // was right-aligned, flip to left
-        : baseX;
-
-  const finalY =
-    flipY && placement.includes("top")
-      ? top + TOOLTIP_OFFSET_Y // was top-aligned, flip to bottom
-      : flipY && placement.includes("bottom")
-        ? top - tooltipHeight - TOOLTIP_OFFSET_Y // was bottom-aligned, flip to top
-        : baseY;
-
-  return {
-    left: finalX,
-    top: finalY,
-  };
-};
-
 /**
  * Combined options for the tooltip plugin including container props and behavior config.
+ *
+ * @deprecated For the deprecated `tooltip()` plugin; `<Tooltip>` takes the same options as props.
  */
 export type TooltipPluginOptions = TooltipRootProps & TooltipConfigOptions;
 
@@ -246,6 +193,8 @@ export type TooltipPluginOptions = TooltipRootProps & TooltipConfigOptions;
  * - Receives: `u` (uPlot instance), `cursor` (position/data), `seriesData` (series metadata)
  * - Use `props.u.data[series.seriesIdx][props.cursor.idx]` to fetch data values
  *
+ * @deprecated Use the `<Tooltip>` child component from `@dschz/solid-uplot` instead: `<Tooltip {...options}>{(cursor) => <MyTooltip idx={cursor().idx} />}</Tooltip>`, with the content reading the chart through `useUplot()`. Showing or hiding it leaves the chart alone, while changing `plugins` recreates it.
+ *
  * @param Component - SolidJS component to render as the tooltip content
  * @param options - Configuration options for tooltip behavior and styling
  * @returns A plugin factory function that creates the tooltip plugin instance
@@ -290,52 +239,23 @@ export const tooltip = (
             return (
               <Show when={chartCursorData()}>
                 {(cursor) => {
-                  const position = () => {
-                    const overRect = u.over.getBoundingClientRect();
-                    const rootRect = u.root.getBoundingClientRect();
-                    const tooltipWidth = tooltipRoot.offsetWidth ?? 0;
-                    const tooltipHeight = tooltipRoot.offsetHeight ?? 0;
-
-                    // Calculate cursor position in viewport coordinates
-                    const cursorViewportLeft = overRect.left + cursor().position.left;
-                    const cursorViewportTop = overRect.top + cursor().position.top;
-
-                    // For fixed positioning: use viewport coordinates directly
-                    // For absolute positioning: convert to container-relative coordinates
-                    // (the tooltip is rendered inside u.root, whose parent has position: relative)
-                    const positionedLeft = _options.fixed
-                      ? cursorViewportLeft
-                      : cursorViewportLeft - rootRect.left;
-                    const positionedTop = _options.fixed
-                      ? cursorViewportTop
-                      : cursorViewportTop - rootRect.top;
-
-                    // rootOffset is used by getTooltipPosition to convert back to viewport
-                    // coordinates for edge-detection / overflow flipping.
-                    // For fixed: already viewport-relative, so offset is {0, 0}.
-                    // For absolute: add rootRect origin to get back to viewport coords.
-                    const rootOffset = _options.fixed
-                      ? { left: 0, top: 0 }
-                      : { left: rootRect.left, top: rootRect.top };
-
-                    const calculatedPosition = getTooltipPosition(
+                  const [size, measure] = createElementSize();
+                  const position = () =>
+                    tooltipPosition(
+                      u,
+                      cursor(),
+                      size(),
                       _options.placement,
-                      positionedLeft,
-                      positionedTop,
-                      tooltipWidth,
-                      tooltipHeight,
-                      rootOffset,
+                      _options.fixed,
+                      _options.onPositionCalculated,
                     );
-
-                    // Allow user to override or modify the calculated position
-                    return _options.onPositionCalculated
-                      ? _options.onPositionCalculated(calculatedPosition, _options.placement)
-                      : calculatedPosition;
-                  };
 
                   return (
                     <div
-                      ref={tooltipRoot}
+                      ref={(el) => {
+                        tooltipRoot = el;
+                        measure(el);
+                      }}
                       id={containerProps.id}
                       class={containerProps.class}
                       role="tooltip"

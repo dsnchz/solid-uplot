@@ -1,0 +1,201 @@
+import { type JSX, Portal } from "@solidjs/web";
+import { type Accessor, createContext, Loading, untrack, useContext } from "solid-js";
+import uPlot from "uplot";
+
+import type { SolidUplotPluginBus, VoidStruct } from "./createPluginBus.ts";
+
+/**
+ * Data-to-pixel positions on a live chart. Every read is reactive: it re-runs when the chart's
+ * scales or size change (zoom, resize, data that moves an auto range), and never on cursor moves.
+ *
+ * Positions are CSS pixels relative to the plotting area, the box `<Overlay>` covers.
+ */
+export type UplotPositions = {
+  /** Pixel offset from the plot's left edge for a value on the x scale. */
+  readonly x: (value: number) => number;
+  /** Pixel offset from the plot's top edge for a value on a y scale (default `"y"`). */
+  readonly y: (value: number, scaleKey?: string) => number;
+  /** Plotting area width in CSS pixels. */
+  readonly width: number;
+  /** Plotting area height in CSS pixels. */
+  readonly height: number;
+  /** The scale's current range; `null` bounds before the scale has one. */
+  readonly scale: (key: string) => { readonly min: number | null; readonly max: number | null };
+};
+
+/**
+ * What `useUplot()` returns: the chart of the nearest `<SolidUplot>`, built to be destructured.
+ * Every property is stable for the component's lifetime; what changes is what they read.
+ */
+export type UplotContext<T extends VoidStruct = VoidStruct> = {
+  /**
+   * The current uPlot instance. An accessor because the instance does not exist when components
+   * are set up and is replaced when the chart is recreated; reading it before the chart exists
+   * waits for it (Solid 2's async model: the nearest `<Loading>` shows its fallback meanwhile).
+   *
+   * The instance itself is not reactive: uPlot mutates it internally, so reading `u().data`,
+   * `u().scales` or `u().series` in a computation does not re-run it on a change. Read data
+   * through `data()`, positions through `pos` and cursor state through `bus`.
+   */
+  readonly u: Accessor<uPlot>;
+  /**
+   * The chart's data (`u().data`), reactively: readers re-run on every uPlot `setData`, including
+   * updates that mutate the arrays in place and pass the same reference. Not on cursor moves.
+   * Waits for the chart, like `u()`.
+   */
+  readonly data: Accessor<uPlot.AlignedData>;
+  /** Reactive data-to-pixel positions for the current chart. Reads wait for the chart. */
+  readonly pos: UplotPositions;
+  /**
+   * The chart's plugin bus, a reactive store. Available at once (it does not wait for the chart),
+   * and it follows a change of the `pluginBus` prop.
+   */
+  readonly bus: SolidUplotPluginBus<T>;
+};
+
+/** @internal */
+export const ChartContext = createContext<UplotContext>();
+
+/**
+ * The chart of the nearest enclosing `<SolidUplot>`:
+ *
+ * ```tsx
+ * const { u, data, pos, bus } = useUplot();
+ * ```
+ *
+ * `u()`, `data()` and `pos` reads wait for the chart (Solid 2's async model): until uPlot exists,
+ * and always on the server, the nearest `<Loading>` shows its fallback. `<SolidUplot>` has one
+ * around its children, and `<Overlay>` has its own. `bus` never waits.
+ *
+ * Children that never wait render immediately and on the server. A child that waits holds back
+ * its siblings until the chart exists, unless it has its own `<Loading>` (or sits in an
+ * `<Overlay>`).
+ *
+ * Throws when called outside a `<SolidUplot>`.
+ */
+export const useUplot = <T extends VoidStruct = VoidStruct>(): UplotContext<T> =>
+  useContext(ChartContext) as UplotContext<T>;
+
+/**
+ * One positions object per `<SolidUplot>`, bound to whichever chart is current: content
+ * positioned with it survives a chart recreation. Every read tracks the chart and `layout()`,
+ * which the chart bumps on setScale / setSize. Before the chart exists, reads wait for it.
+ * @internal
+ */
+export const createChartPositions = (
+  chart: Accessor<uPlot>,
+  layout: Accessor<number>,
+): UplotPositions => {
+  const current = () => {
+    layout();
+    return chart();
+  };
+
+  return {
+    x: (value) => {
+      const u = current();
+      return u.valToPos(value, u.series[0]?.scale ?? "x");
+    },
+    y: (value, scaleKey = "y") => current().valToPos(value, scaleKey),
+    get width() {
+      return current().bbox.width / uPlot.pxRatio;
+    },
+    get height() {
+      return current().bbox.height / uPlot.pxRatio;
+    },
+    scale: (key) => {
+      const scale = current().scales[key];
+      return { min: scale?.min ?? null, max: scale?.max ?? null };
+    },
+  };
+};
+
+/**
+ * Bumps `layout` whenever uPlot changes a scale or the chart's size, and `data` on every setData.
+ * @internal
+ */
+export const createChartSignalsPlugin = (bump: {
+  readonly layout: () => void;
+  readonly data: () => void;
+}): uPlot.Plugin => ({
+  hooks: {
+    setScale: () => bump.layout(),
+    setSize: () => bump.layout(),
+    setData: () => bump.data(),
+  },
+});
+
+export type OverlayProps = {
+  /**
+   * `"over"` (default) draws above the series and can receive pointer events; `"under"` draws
+   * behind the series (shaded regions, bands).
+   */
+  readonly layer?: "over" | "under";
+  /** Class for the overlay layer element. */
+  readonly class?: string;
+  /** Styles for the overlay layer element, merged over its positioning styles. */
+  readonly style?: JSX.CSSProperties;
+  /**
+   * The overlay content: a function that receives `pos` to place content by data value, or plain
+   * JSX (components inside can read the chart with `useUplot()`).
+   */
+  readonly children: JSX.Element | ((pos: UplotPositions) => JSX.Element);
+};
+
+/**
+ * Renders Solid UI on the chart's plotting area. Use inside `<SolidUplot>`.
+ *
+ * The layer covers exactly the plotting area and clips its content to it. It ignores the pointer
+ * (`pointer-events: none`), so it never takes the cursor from the chart; give an element
+ * `pointer-events: auto` to make it interactive (`layer="over"` only).
+ *
+ * Children are either a function of `pos`, for content placed by data value, or plain JSX, for
+ * self-contained components (a legend, your own annotations) that read the chart with
+ * `useUplot()`. As with `<Show>`, a function child taking an argument receives `pos`.
+ *
+ * ```tsx
+ * <SolidUplot data={data} series={series}>
+ *   <Overlay>
+ *     {(pos) => <div class="threshold" style={{ top: `${pos.y(80)}px` }} />}
+ *   </Overlay>
+ *   <Overlay>
+ *     <MyLegend />
+ *   </Overlay>
+ * </SolidUplot>
+ * ```
+ */
+export const Overlay = (props: OverlayProps): JSX.Element => {
+  const { u, pos } = useContext(ChartContext);
+  // The chart's layer for this overlay; follows a recreated chart, so the content moves to the
+  // new chart's plotting area instead of being rendered again.
+  const mount = () => (props.layer === "under" ? u().under : u().over);
+
+  return (
+    // Its own boundary: an overlay waiting for the chart never holds back sibling children (and
+    // on the server, where no chart exists, an overlay renders nothing).
+    <Loading>
+      <Portal mount={mount()}>
+        <div
+          class={props.class}
+          data-overlay-layer={props.layer ?? "over"}
+          style={{
+            position: "absolute",
+            inset: "0",
+            overflow: "hidden",
+            "pointer-events": "none",
+            ...props.style,
+          }}
+        >
+          {untrack(() => {
+            // Read once, inside the layer: plain JSX is created here, under the chart's owner.
+            const children = props.children;
+            return typeof children === "function" && children.length > 0
+              ? (children as (pos: UplotPositions) => JSX.Element)(pos)
+              : // A zero-argument function is an ordinary reactive child, as anywhere in JSX.
+                (children as JSX.Element);
+          })}
+        </div>
+      </Portal>
+    </Loading>
+  );
+};

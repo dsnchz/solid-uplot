@@ -8,6 +8,7 @@ import { Examples } from "./pages/Examples";
 import { Home } from "./pages/Home";
 import { LegendShowcasePage } from "./pages/LegendShowcase";
 import { MultiPlotPage } from "./pages/MultiPlot";
+import { OverlaysPage } from "./pages/Overlays";
 import { PluginsPage } from "./pages/Plugins";
 import { Resize } from "./pages/Resize";
 import { Streaming } from "./pages/Streaming";
@@ -23,6 +24,7 @@ const Router = createRouter({
     { path: "/legend-showcase", component: LegendShowcasePage },
     { path: "/streaming", component: Streaming },
     { path: "/multi-plot", component: MultiPlotPage },
+    { path: "/overlays", component: OverlaysPage },
     { path: "/children-placement", component: ChildrenPlacementPlayground },
     { path: "/resize", component: Resize },
     { path: "/dashboard-layout", component: DashboardLayoutPage },

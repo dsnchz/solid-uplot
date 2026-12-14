@@ -3,13 +3,11 @@ import { type Component, merge, omit, runWithOwner } from "solid-js";
 import type uPlot from "uplot";
 
 import type { SolidUplotPluginBus, UplotPluginFactory } from "../createPluginBus.ts";
+import { legendContainerStyle, type LegendPlacement } from "../legendStyle.ts";
 import { getSeriesData, type SeriesDatum } from "../utils/getSeriesData.ts";
 import type { FocusSeriesPluginMessageBus } from "./focusSeries.ts";
 
-/**
- * Simple legend placement options - only top corners to avoid axis conflicts
- */
-export type LegendPlacement = "top-left" | "top-right";
+export type { LegendPlacement };
 
 /**
  * Props passed to the custom legend SolidJS component.
@@ -17,6 +15,8 @@ export type LegendPlacement = "top-left" | "top-right";
  * The legend plugin automatically provides these props to your custom component, ensuring it always
  * receives the latest series data from the chart via the plugin bus system. This creates a reactive
  * data flow where series data changes immediately trigger legend updates with fresh data information.
+ *
+ * @deprecated For the deprecated `legend()` plugin. Use the `<Legend>` child component from `@dschz/solid-uplot` instead: `<Legend {...options}><MyLegend /></Legend>`, with the content reading the chart through `useUplot()`. Showing or hiding it leaves the chart alone, while changing `plugins` recreates it.
  */
 export type LegendProps = {
   readonly u: uPlot;
@@ -58,6 +58,9 @@ type LegendConfigOptions = {
   readonly pxOffset?: number;
 };
 
+/**
+ * @deprecated For the deprecated `legend()` plugin; `<Legend>` takes the same options as props.
+ */
 export type LegendPluginOptions = LegendRootProps & LegendConfigOptions;
 
 /**
@@ -75,6 +78,8 @@ export type LegendPluginOptions = LegendRootProps & LegendConfigOptions;
  * - Automatic size constraints to prevent overflow
  * - Scroll handling for overflowing content
  * - Plugin bus integration for reactive updates
+ *
+ * @deprecated Use the `<Legend>` child component from `@dschz/solid-uplot` instead: `<Legend {...options}><MyLegend /></Legend>`, with the content reading the chart through `useUplot()`. Showing or hiding it leaves the chart alone, while changing `plugins` recreates it.
  *
  * @param Component - SolidJS component to render as the legend content
  * @param options - Configuration options for legend behavior and styling
@@ -106,23 +111,13 @@ export const legend = (
 
             const containerProps = omit(_options, "placement", "pxOffset");
 
-            const containerStyle = () => {
-              const offset = _options.pxOffset;
-
-              return {
-                position: "absolute" as const,
-                [_options.placement === "top-left" ? "left" : "right"]: `${offset}px`,
-                top: `${offset}px`,
-                // Percentages resolve against u.over (the legend's positioned parent), whose size
-                // uPlot sets on every resize: the limits follow the plot without measuring it.
-                "max-width": `calc(100% - ${offset * 2}px)`,
-                "max-height": `calc(100% - ${offset * 2}px)`,
-                "z-index": containerProps.zIndex,
-                "pointer-events": "none" as const,
-                overflow: "auto" as const,
-                ...containerProps.style,
-              };
-            };
+            const containerStyle = () =>
+              legendContainerStyle(
+                _options.placement,
+                _options.pxOffset,
+                containerProps.zIndex,
+                containerProps.style,
+              );
 
             return (
               <div

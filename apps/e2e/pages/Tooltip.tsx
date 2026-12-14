@@ -1,27 +1,27 @@
-import { createPluginBus, SolidUplot } from "@dschz/solid-uplot";
+import { createPluginBus, SolidUplot, Tooltip as TooltipChild } from "@dschz/solid-uplot";
 import { tooltip, type TooltipProps } from "@dschz/solid-uplot/plugins";
 import { type Component, createEffect, createSignal, For, Show } from "solid-js";
 
 const bus1 = createPluginBus();
 const bus2 = createPluginBus();
 
+/** Known dimensions for predictable E2E assertions; shared by the plugin and component tooltips. */
+const TOOLTIP_BOX = {
+  width: "150px",
+  height: "80px",
+  background: "white",
+  border: "1px solid #ccc",
+  padding: "8px",
+  "border-radius": "4px",
+  "box-shadow": "0 2px 4px rgba(0,0,0,0.1)",
+} as const;
+
 /**
  * Minimal tooltip component with known dimensions for predictable E2E assertions.
  */
 const TestTooltip: Component<TooltipProps> = (props) => {
   return (
-    <div
-      data-testid="tooltip-content"
-      style={{
-        width: "150px",
-        height: "80px",
-        background: "white",
-        border: "1px solid #ccc",
-        padding: "8px",
-        "border-radius": "4px",
-        "box-shadow": "0 2px 4px rgba(0,0,0,0.1)",
-      }}
-    >
+    <div data-testid="tooltip-content" style={TOOLTIP_BOX}>
       <div style={{ "font-weight": "bold", "margin-bottom": "4px" }}>Point {props.cursor.idx}</div>
       <For each={props.seriesData}>
         {(series) => {
@@ -167,6 +167,32 @@ export const Tooltip: Component = () => {
           </div>
         </dialog>
       </section>
+
+      {/* The <Tooltip> child, same chart and content size as the absolute plugin chart, so the
+          parity test can compare where each places its tooltip. */}
+      <section data-testid="component-chart-section" style={{ "margin-top": "40px" }}>
+        <h2 style={{ "margin-bottom": "8px" }}>Tooltip component</h2>
+        <div style={{ width: "600px", height: "400px", border: "1px solid #e5e7eb" }}>
+          <SolidUplot
+            autoResize
+            data={chartData}
+            height={400}
+            scales={{ x: { time: false } }}
+            series={chartSeries}
+          >
+            <TooltipChild id="test-tooltip-component" placement="top-right">
+              {(cursor) => (
+                <div style={TOOLTIP_BOX}>
+                  <div style={{ "font-weight": "bold" }}>Point {cursor().idx}</div>
+                </div>
+              )}
+            </TooltipChild>
+          </SolidUplot>
+        </div>
+      </section>
+
+      {/* Room to scroll any chart to the top of the viewport. */}
+      <div style={{ height: "900px" }} />
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import { createPluginBus, SolidUplot, type SolidUplotPlugin } from "@dschz/solid-uplot";
+import { createPluginBus, Overlay, SolidUplot, type SolidUplotPlugin } from "@dschz/solid-uplot";
 import {
   focusSeries,
   type FocusSeriesPluginMessageBus,
@@ -11,7 +11,15 @@ import { render } from "@solidjs/web";
 import { type Component, createSignal, For } from "solid-js";
 import type uPlot from "uplot";
 
-import { FOCUS_PX, HEIGHT, type MountFn, sharedOptions, UNFOCUSED_ALPHA, WIDTH } from "./charts.ts";
+import {
+  FOCUS_PX,
+  HEIGHT,
+  markerXs,
+  type MountFn,
+  sharedOptions,
+  UNFOCUSED_ALPHA,
+  WIDTH,
+} from "./charts.ts";
 import { hasFocus } from "./scenarios.ts";
 
 /** A small but realistic tooltip: the hovered index and the first few series values. */
@@ -85,7 +93,28 @@ export const mountSolid: MountFn = (container, s, data, onPaint) => {
             pluginBus={bus}
             plugins={plugins}
             onCreate={(u) => charts.push(u)}
-          />
+          >
+            {s.overlays ? (
+              <Overlay>
+                {(pos) => (
+                  <For each={markerXs(s.overlays!)}>
+                    {(x) => (
+                      <div
+                        style={{
+                          position: "absolute",
+                          top: "0",
+                          width: "1px",
+                          height: "100%",
+                          background: "#888",
+                          left: `${pos.x(x)}px`,
+                        }}
+                      />
+                    )}
+                  </For>
+                )}
+              </Overlay>
+            ) : undefined}
+          </SolidUplot>
         )}
       </For>
     ),
@@ -94,6 +123,7 @@ export const mountSolid: MountFn = (container, s, data, onPaint) => {
 
   return {
     overs: () => charts.map((u) => u.over),
+    uplots: () => charts,
     setData: (next) => setChartData(() => next),
     destroy: () => {
       dispose();

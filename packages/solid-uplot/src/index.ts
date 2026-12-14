@@ -1,4 +1,21 @@
 export {
+  Band,
+  type BandProps,
+  HLine,
+  type HLineProps,
+  Marker,
+  type MarkerProps,
+  VLine,
+  type VLineProps,
+} from "./annotations.tsx";
+export {
+  Overlay,
+  type OverlayProps,
+  type UplotContext,
+  type UplotPositions,
+  useUplot,
+} from "./chart.tsx";
+export {
   createPluginBus,
   type SolidUplotPluginBus,
   type UplotPluginFactory,
@@ -6,6 +23,7 @@ export {
 } from "./createPluginBus.ts";
 export type { CursorPluginMessage, CursorPluginMessageBus } from "./cursor.ts";
 export type { OnCursorMoveParams } from "./eventPlugins.ts";
+export { Legend, type LegendComponentProps } from "./Legend.tsx";
 export {
   type ChildrenPlacement,
   type OnCreateMeta,
@@ -14,3 +32,4 @@ export {
   type SolidUplotPlugin,
   type SolidUplotProps,
 } from "./SolidUplot.tsx";
+export { Tooltip, type TooltipComponentProps } from "./Tooltip.tsx";

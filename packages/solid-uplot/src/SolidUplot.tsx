@@ -8,6 +8,8 @@ import {
   createUniqueId,
   DEV,
   getOwner,
+  isHydrating,
+  Loading,
   merge,
   omit,
   onSettled,
@@ -16,6 +18,12 @@ import {
 } from "solid-js";
 import uPlot from "uplot";
 
+import {
+  ChartContext,
+  createChartPositions,
+  createChartSignalsPlugin,
+  type UplotContext,
+} from "./chart.tsx";
 import {
   createPluginBus,
   type SolidUplotPluginBus,
@@ -277,6 +285,39 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
   // waits for the first settle instead of running on the raw ref.
   const [ready, setReady] = createSignal(false);
   const [chart, setChart] = createSignal<{ readonly u: uPlot; readonly autoResize: boolean }>();
+  // Bumped on every uPlot scale or size change; `pos` reads it, so data-positioned UI re-runs on
+  // zoom and resize (and never on cursor moves).
+  const [layout, setLayout] = createSignal(0);
+  // The instance as an async value: pending until uPlot exists. Client-only: on the server it
+  // stays pending, and the nearest <Loading> renders its fallback instead of waiting for it.
+  const uplot = createMemo<uPlot>(() => chart()?.u ?? new Promise<never>(() => {}), {
+    ssrSource: "client",
+    name: "SolidUplot.uplot",
+  });
+  const pos = createChartPositions(uplot, layout);
+  // Bumped on every uPlot setData. A plain accessor, not a memo: in-place updates keep the same
+  // array reference, and a memo would treat them as unchanged.
+  const [dataRevision, setDataRevision] = createSignal(0);
+  const data = () => {
+    dataRevision();
+    return uplot().data;
+  };
+  // A stable bus for useUplot() to hand out: it forwards to the current `pluginBus` (or the
+  // chart's own), so a destructured `bus` follows a change of the prop.
+  const currentBus = createMemo(() => _props.pluginBus ?? ownBus);
+  const bus: SolidUplotPluginBus<T> = {
+    get data() {
+      return currentBus().data;
+    },
+    // Writes only happen where nothing tracks (event handlers, effect apply phases, uPlot hooks;
+    // Solid 2 rejects them in tracked computations), so this untrack changes no behavior. It
+    // states that for the lint rule, which cannot see where this function runs.
+    setData: ((...args: unknown[]) =>
+      (untrack(currentBus).setData as (...a: unknown[]) => void)(
+        ...args,
+      )) as SolidUplotPluginBus<T>["setData"],
+  };
+  const context: UplotContext = { u: uplot, data, pos, bus: bus as SolidUplotPluginBus };
 
   // What the live chart last received. The update effects skip values it already has —
   // notably the data and size it was just created with, which would otherwise redraw it.
@@ -285,8 +326,14 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
     | undefined;
   let appliedSize: { readonly width: number; readonly height: number } | undefined;
 
+  // When hydrating, create the chart after the hydration pass, not inside it. Children that read
+  // the chart wait for it; a <Loading> the server rendered as a fallback ends hydration only once
+  // that wait is over, and effects updated inside the pass wait for its end, so creating the chart
+  // inside it would deadlock.
+  const hydrating = isHydrating();
   onSettled(() => {
-    setReady(true);
+    if (hydrating) queueMicrotask(() => setReady(true));
+    else setReady(true);
   });
 
   createEffect(
@@ -310,6 +357,13 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
             typeof plugin === "function" ? plugin({ bus: current.bus, owner }) : plugin,
           ),
         ];
+
+        plugins.push(
+          createChartSignalsPlugin({
+            layout: () => setLayout((n) => n + 1),
+            data: () => setDataRevision((n) => n + 1),
+          }),
+        );
 
         // Add internal cursor move plugin if callback is provided
         if (current.onCursorMove) {
@@ -446,38 +500,43 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
   };
 
   return (
-    <div
-      id={`${_props.id}-root`}
-      ref={_props.ref}
-      class={["solid-uplot", _props.class]}
-      style={{
-        display: "flex",
-        "flex-direction": _props.childrenPlacement === "top" ? "column" : "column-reverse",
-        // When autoResize is enabled, fill the parent container
-        ...(autoResize() && {
-          width: "100%",
-          height: "100%",
-          "min-width": "0",
-        }),
-        ..._props.style,
-      }}
-    >
-      {_props.children}
+    <ChartContext value={context}>
       <div
-        ref={(el) => (container = el)}
-        class="solid-uplot-chart"
+        id={`${_props.id}-root`}
+        ref={_props.ref}
+        class={["solid-uplot", _props.class]}
         style={{
-          position: "relative",
-          // When autoResize is enabled, use flex to fill remaining space.
-          // flex-basis: 0 prevents content from dictating size (fixes infinite height bug).
-          // min-width/min-height: 0 allow the chart to shrink freely within
-          // the flex container. The parent must provide dimensions — if it
-          // doesn't, the chart collapses to 0px (with a dev-mode warning).
-          ...(autoResize()
-            ? { flex: "1 1 0", "min-height": "0", "min-width": "0" }
-            : reservedSize()),
+          display: "flex",
+          "flex-direction": _props.childrenPlacement === "top" ? "column" : "column-reverse",
+          // When autoResize is enabled, fill the parent container
+          ...(autoResize() && {
+            width: "100%",
+            height: "100%",
+            "min-width": "0",
+          }),
+          ..._props.style,
         }}
-      />
-    </div>
+      >
+        {/* The safety net for children reading the chart before it exists: without it their wait
+            would reach a <Loading> above this component, whose fallback would replace the
+            chart's own container, so the chart could never be created. */}
+        <Loading>{_props.children}</Loading>
+        <div
+          ref={(el) => (container = el)}
+          class="solid-uplot-chart"
+          style={{
+            position: "relative",
+            // When autoResize is enabled, use flex to fill remaining space.
+            // flex-basis: 0 prevents content from dictating size (fixes infinite height bug).
+            // min-width/min-height: 0 allow the chart to shrink freely within
+            // the flex container. The parent must provide dimensions — if it
+            // doesn't, the chart collapses to 0px (with a dev-mode warning).
+            ...(autoResize()
+              ? { flex: "1 1 0", "min-height": "0", "min-width": "0" }
+              : reservedSize()),
+          }}
+        />
+      </div>
+    </ChartContext>
   );
 };

@@ -59,6 +59,11 @@ describe("hydration lane: client hydrate", () => {
       // The bootstrap the hydration script installs in a real page.
       Reflect.set(globalThis, "_$HY", { events: [], completed: new WeakSet(), r: {}, fe() {} });
       current.innerHTML = loadArtifact(scenario.name);
+      // A browser runs the server's inline scripts (they tell the client which <Loading>
+      // boundaries rendered a fallback); scripts inserted with innerHTML never run, so run them.
+      for (const script of current.querySelectorAll("script")) {
+        new Function(script.textContent ?? "")();
+      }
 
       const serverNodes = new Set(allNodes(current));
       const wrapper = current.querySelector<HTMLElement>(".solid-uplot")!;
@@ -81,7 +86,9 @@ describe("hydration lane: client hydrate", () => {
           (n) =>
             !serverNodes.has(n) &&
             !(n.nodeType === 3 && n.nodeValue === "") &&
-            !chartContainer.contains(n),
+            !chartContainer.contains(n) &&
+            // Children that read the chart render after hydration, by design.
+            !(n.nodeType === 1 ? (n as Element) : n.parentElement)?.closest("[data-client-only]"),
         );
         expect(created.map((n) => n.nodeName)).toEqual([]);
 
@@ -89,6 +96,10 @@ describe("hydration lane: client hydrate", () => {
         expect(u.root.parentElement).toBe(chartContainer);
         expect(wrapper.id).toBe(serverId);
         expect(serverId).toBe(`${u.root.id}-root`);
+
+        for (const clientOnly of scenario.clientOnlyText ?? []) {
+          await waitFor(() => expect(wrapper.textContent).toContain(clientOnly));
+        }
 
         // (4) live
         u.setCursor({ left: 10, top: 10 });

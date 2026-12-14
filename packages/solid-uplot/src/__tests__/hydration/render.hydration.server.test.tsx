@@ -40,6 +40,8 @@ describe("hydration lane: server render", () => {
       expect(html).toContain("_hk=");
       expect(html).toMatch(/<div[^>]* id="[^"]+-root"[^>]* class="solid-uplot"/);
       expect(html).toContain(scenario.childText);
+      for (const clientOnly of scenario.clientOnlyText ?? [])
+        expect(html).not.toContain(clientOnly);
       // The chart is client-only; its container reserves the chart's size meanwhile.
       expect(chartStyle(html)).toMatch(/min-width:\d+px;min-height:\d+px/);
       expect(html).not.toContain("uplot u-");

@@ -1,8 +1,10 @@
 import { createRouter } from "@solidjs/router";
 import type { Component } from "solid-js";
 
+import { EventsPage } from "./pages/EventsPage";
 import { Home } from "./pages/Home";
 import { Layout } from "./pages/Layout";
+import { OverlayPage } from "./pages/OverlayPage";
 import { Resize } from "./pages/Resize";
 import { Tooltip } from "./pages/Tooltip";
 
@@ -12,6 +14,8 @@ const Router = createRouter({
     { path: "/test-resize", component: Resize },
     { path: "/test-tooltip", component: Tooltip },
     { path: "/test-layout", component: Layout },
+    { path: "/test-overlay", component: OverlayPage },
+    { path: "/test-events", component: EventsPage },
   ],
 });
 

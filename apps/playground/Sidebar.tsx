@@ -14,6 +14,7 @@ const navItems: NavItem[] = [
   { href: "/legend-showcase", label: "Legend Showcase", description: "Legend plugin examples" },
   { href: "/streaming", label: "Streaming", description: "Real-time data updates" },
   { href: "/multi-plot", label: "Multi Plot", description: "Multiple synchronized charts" },
+  { href: "/overlays", label: "Overlays", description: "Data-positioned UI (prototype)" },
   {
     href: "/children-placement",
     label: "Children Placement",
@@ -163,6 +164,16 @@ export const Sidebar: Component = () => {
                             stroke-linejoin="round"
                             stroke-width="2"
                             d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"
+                          />
+                        </svg>
+                      )}
+                      {item.href === "/overlays" && (
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M3 17l6-6 4 4 8-8M14 7h7v7"
                           />
                         </svg>
                       )}
