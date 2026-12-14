@@ -8,6 +8,8 @@ import {
   createUniqueId,
   DEV,
   getOwner,
+  isHydrating,
+  Loading,
   merge,
   omit,
   onSettled,
@@ -290,8 +292,13 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
   // Bumped on every uPlot scale or size change; `useChart().pos` reads it, so data-positioned
   // UI re-runs on zoom and resize (and never on cursor moves).
   const [layout, setLayout] = createSignal(0);
-  const pos = createChartPositions(() => chart()?.u, layout);
-  const chartHandle = () => chart()?.handle;
+  // The chart as an async value: pending until uPlot exists. Client-only: on the server it stays
+  // pending, and the nearest <Loading> renders its fallback instead of waiting for it.
+  const chartHandle = createMemo<UplotChart>(
+    () => chart()?.handle ?? new Promise<never>(() => {}),
+    { ssrSource: "client", name: "SolidUplot.chart" },
+  );
+  const pos = createChartPositions(() => chartHandle().u, layout);
 
   // What the live chart last received. The update effects skip values it already has —
   // notably the data and size it was just created with, which would otherwise redraw it.
@@ -300,8 +307,14 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
     | undefined;
   let appliedSize: { readonly width: number; readonly height: number } | undefined;
 
+  // When hydrating, create the chart after the hydration pass, not inside it. Children that read
+  // the chart wait for it; a <Loading> the server rendered as a fallback ends hydration only once
+  // that wait is over, and effects updated inside the pass wait for its end, so creating the chart
+  // inside it would deadlock.
+  const hydrating = isHydrating();
   onSettled(() => {
-    setReady(true);
+    if (hydrating) queueMicrotask(() => setReady(true));
+    else setReady(true);
   });
 
   createEffect(
@@ -471,7 +484,7 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
   };
 
   return (
-    <ChartContext value={chartHandle}>
+    <ChartContext value={{ chart: chartHandle, pos }}>
       <div
         id={`${_props.id}-root`}
         ref={_props.ref}
@@ -488,7 +501,10 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
           ..._props.style,
         }}
       >
-        {_props.children}
+        {/* The safety net for children reading the chart before it exists: without it their wait
+            would reach a <Loading> above this component, whose fallback would replace the
+            chart's own container, so the chart could never be created. */}
+        <Loading>{_props.children}</Loading>
         <div
           ref={(el) => (container = el)}
           class="solid-uplot-chart"

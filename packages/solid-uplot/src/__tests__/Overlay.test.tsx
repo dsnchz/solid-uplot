@@ -323,8 +323,8 @@ describe("COMPONENT: <Overlay />", () => {
     const Probe = () => {
       const chart = useChart();
       const status = () => {
-        seen = chart()?.u;
-        return seen ? "ready" : "pending";
+        seen = chart().u;
+        return "ready";
       };
       return <span data-testid="probe">{status()}</span>;
     };
@@ -343,7 +343,7 @@ describe("COMPONENT: <Overlay />", () => {
       </SolidUplot>
     ));
     await waitFor(() =>
-      expect(document.querySelector('[data-testid="probe"]')!.textContent).toBe("ready"),
+      expect(document.querySelector('[data-testid="probe"]')?.textContent).toBe("ready"),
     );
     expect(seen).toBe(u);
 

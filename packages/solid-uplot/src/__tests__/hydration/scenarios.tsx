@@ -1,6 +1,7 @@
-import type { Component } from "solid-js";
+import { type Component, Loading } from "solid-js";
 import type uPlot from "uplot";
 
+import { Overlay, useChart } from "../../chart.tsx";
 import { createPluginBus } from "../../createPluginBus.ts";
 import { focusSeries } from "../../plugins/focusSeries.ts";
 import { legend } from "../../plugins/legend.tsx";
@@ -20,6 +21,17 @@ export type Scenario = {
   readonly charts: uPlot[];
   /** Text of the children the server rendered beside the chart. */
   readonly childText: string;
+  /**
+   * Text that reads the chart, so it renders only on the client once the chart exists: never in
+   * the server's markup. Rendered under `[data-client-only]` (or inside the chart).
+   */
+  readonly clientOnlyText?: readonly string[];
+};
+
+/** A child that reads the chart: on the server, and until the chart exists, it waits. */
+const ChartId: Component = () => {
+  const chart = useChart();
+  return <span data-client-only="">chart {chart().u.root.id}</span>;
 };
 
 /** Each call returns a fresh scenario, so the server and client halves never share state. */
@@ -67,6 +79,32 @@ export const scenarios: readonly (() => Scenario)[] = [
           onCreate={(u) => charts.push(u)}
         >
           <p>Footnote</p>
+        </SolidUplot>
+      ),
+    };
+  },
+  () => {
+    const charts: uPlot[] = [];
+    return {
+      name: "children that read the chart",
+      charts,
+      childText: "Latency",
+      clientOnlyText: ["chart latency", "marker at"],
+      App: () => (
+        <SolidUplot
+          id="latency"
+          width={400}
+          height={200}
+          data={DATA}
+          series={SERIES}
+          plugins={[tooltip(() => <span>tip</span>)]}
+          onCreate={(u) => charts.push(u)}
+        >
+          <h2>Latency</h2>
+          <Overlay>{(pos) => <span>marker at {pos.x(3)}</span>}</Overlay>
+          <Loading>
+            <ChartId />
+          </Loading>
         </SolidUplot>
       ),
     };

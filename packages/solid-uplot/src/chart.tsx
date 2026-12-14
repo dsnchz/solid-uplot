@@ -1,5 +1,5 @@
 import { type JSX, Portal } from "@solidjs/web";
-import { type Accessor, createContext, Show, untrack, useContext } from "solid-js";
+import { type Accessor, createContext, Loading, untrack, useContext } from "solid-js";
 import uPlot from "uplot";
 
 import type { SolidUplotPluginBus, VoidStruct } from "./createPluginBus.ts";
@@ -25,7 +25,11 @@ export type ChartPositions = {
 
 /** The live chart as seen by `useChart()` consumers. */
 export type UplotChart<T extends VoidStruct = VoidStruct> = {
-  /** The uPlot instance. Replaced when the chart is recreated. */
+  /**
+   * The uPlot instance, replaced when the chart is recreated. It is not reactive: uPlot mutates it
+   * internally, so reading `u.data`, `u.scales` or `u.series` in a computation does not re-run it
+   * on a change. Read positions through `pos` and cursor state through `bus`.
+   */
   readonly u: uPlot;
   /** Reactive data-to-pixel positions, always for the current chart. */
   readonly pos: ChartPositions;
@@ -34,26 +38,40 @@ export type UplotChart<T extends VoidStruct = VoidStruct> = {
 };
 
 /** @internal */
-export const ChartContext = createContext<Accessor<UplotChart | undefined>>();
+export type ChartContextValue = {
+  /** Pending until the chart exists (on the server, always). */
+  readonly chart: Accessor<UplotChart>;
+  /** One per `<SolidUplot>`, available before the chart exists (its reads wait for it). */
+  readonly pos: ChartPositions;
+};
+
+/** @internal */
+export const ChartContext = createContext<ChartContextValue>();
 
 /**
- * The chart of the nearest enclosing `<SolidUplot>`. The accessor reads `undefined` until the
- * chart exists (always, during SSR), and changes when the chart is recreated.
+ * The chart of the nearest enclosing `<SolidUplot>`, as an async value (Solid 2's model): the
+ * accessor always returns the chart, and a read before the chart exists waits for it, like a
+ * read of a fetch. The nearest `<Loading>` shows its fallback meanwhile; `<SolidUplot>` has one
+ * around its children, and on the server (where no chart is ever created) that is what renders.
+ * The accessor changes when the chart is recreated.
+ *
+ * Children that never read the chart render immediately and on the server. A child that does
+ * holds back its siblings until the chart exists, unless it has its own `<Loading>` (or sits in
+ * an `<Overlay>`, which has one).
  *
  * Throws when called outside a `<SolidUplot>`.
  */
-export const useChart = <T extends VoidStruct = VoidStruct>(): Accessor<
-  UplotChart<T> | undefined
-> => useContext(ChartContext) as Accessor<UplotChart<T> | undefined>;
+export const useChart = <T extends VoidStruct = VoidStruct>(): Accessor<UplotChart<T>> =>
+  useContext(ChartContext).chart as Accessor<UplotChart<T>>;
 
 /**
  * One positions object per `<SolidUplot>`, bound to whichever chart is current: content
  * positioned with it survives a chart recreation. Every read tracks the chart and `layout()`,
- * which the chart bumps on setScale / setSize.
+ * which the chart bumps on setScale / setSize. Before the chart exists, reads wait for it.
  * @internal
  */
 export const createChartPositions = (
-  chart: Accessor<uPlot | undefined>,
+  chart: Accessor<uPlot>,
   layout: Accessor<number>,
 ): ChartPositions => {
   const current = () => {
@@ -64,22 +82,17 @@ export const createChartPositions = (
   return {
     x: (value) => {
       const u = current();
-      return u ? u.valToPos(value, u.series[0]?.scale ?? "x") : NaN;
+      return u.valToPos(value, u.series[0]?.scale ?? "x");
     },
-    y: (value, scaleKey = "y") => {
-      const u = current();
-      return u ? u.valToPos(value, scaleKey) : NaN;
-    },
+    y: (value, scaleKey = "y") => current().valToPos(value, scaleKey),
     get width() {
-      const u = current();
-      return u ? u.bbox.width / uPlot.pxRatio : 0;
+      return current().bbox.width / uPlot.pxRatio;
     },
     get height() {
-      const u = current();
-      return u ? u.bbox.height / uPlot.pxRatio : 0;
+      return current().bbox.height / uPlot.pxRatio;
     },
     scale: (key) => {
-      const scale = current()?.scales[key];
+      const scale = current().scales[key];
       return { min: scale?.min ?? null, max: scale?.max ?? null };
     },
   };
@@ -136,17 +149,15 @@ export type OverlayProps = {
  * ```
  */
 export const Overlay = (props: OverlayProps): JSX.Element => {
-  const chart = useChart();
+  const { chart, pos } = useContext(ChartContext);
   // The chart's layer for this overlay; follows a recreated chart, so the content moves to the
   // new chart's plotting area instead of being rendered again.
-  const mount = () => {
-    const u = chart()!.u;
-    return props.layer === "under" ? u.under : u.over;
-  };
+  const mount = () => (props.layer === "under" ? chart().u.under : chart().u.over);
 
   return (
-    // A boolean, so a recreated chart (another truthy value) does not re-run the content.
-    <Show when={chart() !== undefined}>
+    // Its own boundary: an overlay waiting for the chart never holds back sibling children (and
+    // on the server, where no chart exists, an overlay renders nothing).
+    <Loading>
       <Portal mount={mount()}>
         <div
           class={props.class}
@@ -163,12 +174,12 @@ export const Overlay = (props: OverlayProps): JSX.Element => {
             // Read once, inside the layer: plain JSX is created here, under the chart's owner.
             const children = props.children;
             return typeof children === "function" && children.length > 0
-              ? (children as (pos: ChartPositions) => JSX.Element)(chart()!.pos)
+              ? (children as (pos: ChartPositions) => JSX.Element)(pos)
               : // A zero-argument function is an ordinary reactive child, as anywhere in JSX.
                 (children as JSX.Element);
           })}
         </div>
       </Portal>
-    </Show>
+    </Loading>
   );
 };

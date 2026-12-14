@@ -37,10 +37,9 @@ const timeLabel = (t: number | null) =>
 const LiveLegend: Component = () => {
   const chart = useChart();
   const value = () => {
-    const current = chart();
-    if (!current) return "--";
-    const idx = current.bus.data.cursor.state[current.u.root.id]?.idx;
-    return idx == null ? "--" : `${current.u.data[1]![idx]} ms`;
+    const { u, bus } = chart(); // always the chart: inside an <Overlay> it exists
+    const idx = bus.data.cursor.state[u.root.id]?.idx;
+    return idx == null ? "--" : `${u.data[1]![idx]} ms`;
   };
 
   return (
