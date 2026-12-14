@@ -1,5 +1,22 @@
 # @dschz/solid-uplot
 
+## 1.0.2
+
+### Patch Changes
+
+- 65f6024: Cursor tracking updates the bus in place. Hovering a chart no longer logs Solid's dev warning `IMMUTABLE_UPDATE_IN_STORE` for `cursor.state.<id>.position`. That warning was a false positive (nothing re-ran), but it showed up in consumers' consoles.
+- cca528d: `focusSeries` repaints only when the focused series change, like uPlot's own `cursor.focus`. It used to redraw the whole chart on every mouse move, even when focus was unchanged or empty.
+
+  Charts sharing a plugin bus now follow every focus change on the hovered chart. Before, they kept the first focus of each hover and missed later changes.
+
+- c499295: Layout changes after a chart is created:
+
+  - The `legend` plugin's size limits now follow the plot area. They were measured once, so after a resize (`width`/`height` props, `autoResize`, or an external resizer passing new sizes) the legend kept the first size's limits.
+  - When content above a chart (such as `childrenPlacement="top"` children) changes height during a hover, the cursor, tooltip and focus no longer land off by that shift. The chart now has uPlot re-measure the plot's position when its own box changes size.
+
+- a1dcac5: Docs: `ref`, `class` and `style` are documented as applying to the outer wrapper `div.solid-uplot` (id `${id}-root`), not the chart container, in the type docs and the README. The README examples now declare the data and series they use. `focusSeries`'s `shouldRedrawOnBusUpdate` documents that its bus reads are tracked.
+- 913da19: The `uplot` peer range is now `~1.6.32` (1.6.32 or a later 1.6.x), capped below 1.7.0. uPlot 1.7 is planned as a large release that reworks the legend DOM and the `.u-over` element, which the plugins depend on. Support for it will come in a release tested against it.
+
 ## 1.0.1
 
 ### Patch Changes
