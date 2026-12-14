@@ -355,7 +355,16 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
 
         setChart({ u: instance, autoResize: current.autoResize });
 
+        // uPlot measures where the plot sits on the page when the pointer enters it and on window
+        // scroll or resize. Children above the chart can move it in the middle of a hover (a
+        // header that grows with the hovered value); without a re-measure the cursor lands off
+        // by that shift. When this component's box changes size, drop uPlot's measurement so the
+        // next pointer move takes a fresh one.
+        const layoutObserver = new ResizeObserver(() => instance.syncRect(true));
+        layoutObserver.observe(container.parentElement!);
+
         return () => {
+          layoutObserver.disconnect();
           instance.destroy();
         };
       },

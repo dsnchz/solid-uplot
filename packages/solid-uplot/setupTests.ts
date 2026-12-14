@@ -16,6 +16,16 @@ window.matchMedia = (query: string) => ({
   dispatchEvent: vi.fn(),
 });
 
+// jsdom has no ResizeObserver. SolidUplot observes its own box (and its container with
+// autoResize); real resize behavior is covered by the e2e suite.
+if (typeof window.ResizeObserver === "undefined") {
+  window.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
 Object.defineProperty(window, "Path2D", {
   value: Path2D,
   writable: false,

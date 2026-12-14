@@ -107,15 +107,16 @@ export const legend = (
             const containerProps = omit(_options, "placement", "pxOffset");
 
             const containerStyle = () => {
-              const overRect = u.over.getBoundingClientRect();
               const offset = _options.pxOffset;
 
               return {
                 position: "absolute" as const,
                 [_options.placement === "top-left" ? "left" : "right"]: `${offset}px`,
                 top: `${offset}px`,
-                "max-width": `${overRect.width - offset * 2}px`,
-                "max-height": `${overRect.height - offset * 2}px`,
+                // Percentages resolve against u.over (the legend's positioned parent), whose size
+                // uPlot sets on every resize: the limits follow the plot without measuring it.
+                "max-width": `calc(100% - ${offset * 2}px)`,
+                "max-height": `calc(100% - ${offset * 2}px)`,
                 "z-index": containerProps.zIndex,
                 "pointer-events": "none" as const,
                 overflow: "auto" as const,

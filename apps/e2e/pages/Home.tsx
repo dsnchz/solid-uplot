@@ -3,6 +3,7 @@ import { type Component, For } from "solid-js";
 const testPages = [
   { href: "/test-resize", label: "Resize" },
   { href: "/test-tooltip", label: "Tooltip" },
+  { href: "/test-layout", label: "Layout" },
 ];
 
 export const Home: Component = () => {
