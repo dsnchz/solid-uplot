@@ -28,9 +28,15 @@ export type UplotChart<T extends VoidStruct = VoidStruct> = {
   /**
    * The uPlot instance, replaced when the chart is recreated. It is not reactive: uPlot mutates it
    * internally, so reading `u.data`, `u.scales` or `u.series` in a computation does not re-run it
-   * on a change. Read positions through `pos` and cursor state through `bus`.
+   * on a change. Read data through `data()`, positions through `pos` and cursor state through
+   * `bus`.
    */
   readonly u: uPlot;
+  /**
+   * The chart's data (`u.data`), reactively: readers re-run on every uPlot `setData`, including
+   * updates that mutate the arrays in place and pass the same reference. Not on cursor moves.
+   */
+  readonly data: Accessor<uPlot.AlignedData>;
   /** Reactive data-to-pixel positions, always for the current chart. */
   readonly pos: ChartPositions;
   /** The chart's plugin bus. */
@@ -99,13 +105,17 @@ export const createChartPositions = (
 };
 
 /**
- * Bumps `layout` whenever uPlot changes a scale or the chart's size.
+ * Bumps `layout` whenever uPlot changes a scale or the chart's size, and `data` on every setData.
  * @internal
  */
-export const createLayoutPlugin = (bumpLayout: () => void): uPlot.Plugin => ({
+export const createChartSignalsPlugin = (bump: {
+  readonly layout: () => void;
+  readonly data: () => void;
+}): uPlot.Plugin => ({
   hooks: {
-    setScale: () => bumpLayout(),
-    setSize: () => bumpLayout(),
+    setScale: () => bump.layout(),
+    setSize: () => bump.layout(),
+    setData: () => bump.data(),
   },
 });
 

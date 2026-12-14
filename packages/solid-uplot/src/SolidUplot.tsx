@@ -21,7 +21,7 @@ import uPlot from "uplot";
 import {
   ChartContext,
   createChartPositions,
-  createLayoutPlugin,
+  createChartSignalsPlugin,
   type UplotChart,
 } from "./chart.tsx";
 import {
@@ -299,6 +299,13 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
     { ssrSource: "client", name: "SolidUplot.chart" },
   );
   const pos = createChartPositions(() => chartHandle().u, layout);
+  // Bumped on every uPlot setData. A plain accessor, not a memo: in-place updates keep the same
+  // array reference, and a memo would treat them as unchanged.
+  const [dataRevision, setDataRevision] = createSignal(0);
+  const data = () => {
+    dataRevision();
+    return chartHandle().u.data;
+  };
 
   // What the live chart last received. The update effects skip values it already has —
   // notably the data and size it was just created with, which would otherwise redraw it.
@@ -339,7 +346,12 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
           ),
         ];
 
-        plugins.push(createLayoutPlugin(() => setLayout((n) => n + 1)));
+        plugins.push(
+          createChartSignalsPlugin({
+            layout: () => setLayout((n) => n + 1),
+            data: () => setDataRevision((n) => n + 1),
+          }),
+        );
 
         // Add internal cursor move plugin if callback is provided
         if (current.onCursorMove) {
@@ -388,6 +400,7 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
           autoResize: current.autoResize,
           handle: {
             u: instance,
+            data,
             pos,
             bus: current.bus as SolidUplotPluginBus,
           },

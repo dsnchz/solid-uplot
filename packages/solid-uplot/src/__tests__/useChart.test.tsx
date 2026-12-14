@@ -1,5 +1,5 @@
 import { cleanup, render, waitFor } from "@solidjs/testing-library";
-import { Loading } from "solid-js";
+import { createSignal, Loading } from "solid-js";
 import type uPlot from "uplot";
 import { afterEach, describe, expect, test } from "vitest";
 
@@ -149,5 +149,114 @@ describe("useChart(): the chart as an async value", () => {
     await waitFor(() => expect(created).toHaveLength(1));
     await waitFor(() => expect(text("reader")).toBe("nested"));
     expect(text("outer-fallback")).toBeNull();
+  });
+});
+
+describe("useChart().data(): the chart's data, reactively", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  test("follows the data prop, in-place updates, and not cursor moves", async () => {
+    let u!: uPlot;
+    let runs = 0;
+    const [data, setData] = createSignal<uPlot.AlignedData>([
+      [0, 1, 2],
+      [10, 20, 30],
+    ]);
+    const FirstValue = () => {
+      const chart = useChart();
+      const first = () => {
+        runs++;
+        return chart().data()[1]![0];
+      };
+      return <span data-testid="first">{first()}</span>;
+    };
+
+    render(() => (
+      <SolidUplot
+        width={400}
+        height={200}
+        data={data()}
+        series={SERIES}
+        scales={{ x: { time: false } }}
+        onCreate={(c) => (u = c)}
+      >
+        <Loading>
+          <FirstValue />
+        </Loading>
+      </SolidUplot>
+    ));
+    await waitFor(() => expect(text("first")).toBe("10"));
+
+    // A new data prop.
+    setData([
+      [0, 1, 2],
+      [99, 20, 30],
+    ]);
+    await waitFor(() => expect(text("first")).toBe("99"));
+
+    // Streaming in place: same arrays, mutated, handed back to uPlot.
+    (u.data[1] as number[])[0] = 7;
+    u.setData(u.data);
+    await waitFor(() => expect(text("first")).toBe("7"));
+
+    // Cursor moves call no setData: no re-run.
+    const before = runs;
+    u.over.dispatchEvent(new MouseEvent("mouseenter"));
+    for (const clientX of [50, 150, 250]) {
+      u.over.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX, clientY: 50 }));
+      await settle();
+    }
+    expect(runs).toBe(before);
+  });
+
+  test("a hovered value updates when the data under the cursor changes", async () => {
+    let u!: uPlot;
+    const [data, setData] = createSignal<uPlot.AlignedData>([
+      [0, 1, 2],
+      [10, 20, 30],
+    ]);
+    // The live-legend pattern: the index comes from the bus, the value from data().
+    const Hovered = () => {
+      const chart = useChart();
+      const value = () => {
+        const { bus, data, u } = chart();
+        const idx = bus.data.cursor.state[u.root.id]?.idx;
+        return idx == null ? "--" : String(data()[1]![idx]);
+      };
+      return <span data-testid="hovered">{value()}</span>;
+    };
+
+    render(() => (
+      <SolidUplot
+        width={400}
+        height={200}
+        data={data()}
+        series={SERIES}
+        scales={{ x: { time: false } }}
+        onCreate={(c) => (u = c)}
+      >
+        <Overlay>
+          <Hovered />
+        </Overlay>
+      </SolidUplot>
+    ));
+    await waitFor(() => expect(text("hovered")).toBe("--"));
+
+    u.over.dispatchEvent(new MouseEvent("mouseenter"));
+    u.over.dispatchEvent(
+      new MouseEvent("mousemove", { bubbles: true, clientX: u.valToPos(1, "x"), clientY: 50 }),
+    );
+    await waitFor(() => expect(text("hovered")).toBe("20"));
+
+    // Same index under the cursor, new value there.
+    setData([
+      [0, 1, 2],
+      [10, 55, 30],
+    ]);
+    await waitFor(() => expect(text("hovered")).toBe("55"));
   });
 });
