@@ -11,8 +11,8 @@ export {
 export {
   Overlay,
   type OverlayProps,
-  type UplotChartPositions,
   type UplotContext,
+  type UplotPositions,
   useUplot,
 } from "./chart.tsx";
 export {

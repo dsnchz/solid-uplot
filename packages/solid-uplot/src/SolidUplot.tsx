@@ -309,7 +309,9 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
     get data() {
       return currentBus().data;
     },
-    // A write never tracks: read the current bus untracked.
+    // Writes only happen where nothing tracks (event handlers, effect apply phases, uPlot hooks;
+    // Solid 2 rejects them in tracked computations), so this untrack changes no behavior. It
+    // states that for the lint rule, which cannot see where this function runs.
     setData: ((...args: unknown[]) =>
       (untrack(currentBus).setData as (...a: unknown[]) => void)(
         ...args,

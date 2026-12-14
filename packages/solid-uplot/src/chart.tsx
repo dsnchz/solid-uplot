@@ -10,7 +10,7 @@ import type { SolidUplotPluginBus, VoidStruct } from "./createPluginBus.ts";
  *
  * Positions are CSS pixels relative to the plotting area, the box `<Overlay>` covers.
  */
-export type UplotChartPositions = {
+export type UplotPositions = {
   /** Pixel offset from the plot's left edge for a value on the x scale. */
   readonly x: (value: number) => number;
   /** Pixel offset from the plot's top edge for a value on a y scale (default `"y"`). */
@@ -45,7 +45,7 @@ export type UplotContext<T extends VoidStruct = VoidStruct> = {
    */
   readonly data: Accessor<uPlot.AlignedData>;
   /** Reactive data-to-pixel positions for the current chart. Reads wait for the chart. */
-  readonly pos: UplotChartPositions;
+  readonly pos: UplotPositions;
   /**
    * The chart's plugin bus, a reactive store. Available at once (it does not wait for the chart),
    * and it follows a change of the `pluginBus` prop.
@@ -85,7 +85,7 @@ export const useUplot = <T extends VoidStruct = VoidStruct>(): UplotContext<T> =
 export const createChartPositions = (
   chart: Accessor<uPlot>,
   layout: Accessor<number>,
-): UplotChartPositions => {
+): UplotPositions => {
   const current = () => {
     layout();
     return chart();
@@ -139,7 +139,7 @@ export type OverlayProps = {
    * The overlay content: a function that receives `pos` to place content by data value, or plain
    * JSX (components inside can read the chart with `useUplot()`).
    */
-  readonly children: JSX.Element | ((pos: UplotChartPositions) => JSX.Element);
+  readonly children: JSX.Element | ((pos: UplotPositions) => JSX.Element);
 };
 
 /**
@@ -190,7 +190,7 @@ export const Overlay = (props: OverlayProps): JSX.Element => {
             // Read once, inside the layer: plain JSX is created here, under the chart's owner.
             const children = props.children;
             return typeof children === "function" && children.length > 0
-              ? (children as (pos: UplotChartPositions) => JSX.Element)(pos)
+              ? (children as (pos: UplotPositions) => JSX.Element)(pos)
               : // A zero-argument function is an ordinary reactive child, as anywhere in JSX.
                 (children as JSX.Element);
           })}
