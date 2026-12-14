@@ -1,4 +1,4 @@
-import { HLine, Overlay, SolidUplot, VLine } from "@dschz/solid-uplot";
+import { Band, HLine, Marker, Overlay, SolidUplot, VLine } from "@dschz/solid-uplot";
 import { type Component, createSignal, For, Show } from "solid-js";
 import type uPlot from "uplot";
 
@@ -24,6 +24,12 @@ const deploys: Deploy[] = [
 
 const incidents = [{ start: START + 150 * STEP, end: START + 175 * STEP, title: "Cache stampede" }];
 
+const peakIdx = latency.indexOf(Math.max(...latency));
+const peak = { time: xs[peakIdx]!, value: latency[peakIdx]! };
+
+const timeLabel = (t: number | null) =>
+  t == null ? "" : new Date(t * 1000).toISOString().slice(11, 16) + " UTC";
+
 export const OverlaysPage: Component = () => {
   const [threshold, setThreshold] = createSignal(300);
   const [selected, setSelected] = createSignal<Deploy>();
@@ -33,10 +39,11 @@ export const OverlaysPage: Component = () => {
     <div class="container mx-auto max-w-6xl p-4">
       <h1 class="mb-2 text-3xl font-bold">Overlays (prototype)</h1>
       <p class="mb-6 text-gray-600">
-        Plain Solid components placed by data value: <code>&lt;HLine&gt;</code> and{" "}
-        <code>&lt;VLine&gt;</code> for lines, <code>&lt;Overlay&gt;</code> for anything else (the
-        incident band). Drag across the chart to zoom, move the threshold slider, click a deploy:
-        everything stays on its data point with no uPlot hook code.
+        Plain Solid components placed by data value: <code>&lt;HLine&gt;</code>,{" "}
+        <code>&lt;VLine&gt;</code>, <code>&lt;Band&gt;</code>, <code>&lt;Marker&gt;</code>, and{" "}
+        <code>&lt;Overlay&gt;</code> for anything else. Drag across the chart to zoom, move the
+        threshold slider, click a deploy: everything stays on its data point with no uPlot hook
+        code.
       </p>
 
       <div class="mb-4 flex flex-wrap items-center gap-6">
@@ -69,24 +76,32 @@ export const OverlaysPage: Component = () => {
           series={[{}, { label: "p95 latency (ms)", stroke: "#2563eb", width: 2 }]}
           onCreate={(u) => (chart = u)}
         >
-          {/* Behind the series: incident windows */}
-          <Overlay layer="under">
+          {/* Behind the series: the breach zone above the SLO, and incident windows */}
+          <Band y1={threshold()} y2={500} fill="rgba(245, 158, 11, 0.08)" />
+          <For each={incidents}>
+            {(incident) => (
+              <Band x1={incident.start} x2={incident.end} fill="rgba(239, 68, 68, 0.15)">
+                <span class="absolute bottom-9 left-1 whitespace-nowrap text-xs font-medium text-red-700">
+                  {incident.title}
+                </span>
+              </Band>
+            )}
+          </For>
+
+          {/* A badge pinned to the worst point: the dot is centred on it, the label to its right */}
+          <Marker x={peak.time} y={peak.value} style={{ transform: "translate(-6px, -50%)" }}>
+            <span class="flex items-center gap-1 whitespace-nowrap">
+              <span class="h-3 w-3 rounded-full border-2 border-white bg-red-600 shadow" />
+              <span class="rounded bg-red-600 px-1 text-xs text-white">peak {peak.value} ms</span>
+            </span>
+          </Marker>
+
+          {/* Anything else: a readout of the visible time range, from pos.scale() */}
+          <Overlay>
             {(pos) => (
-              <For each={incidents}>
-                {(incident) => (
-                  <div
-                    class="absolute top-0 h-full bg-red-500/15"
-                    style={{
-                      left: `${pos.x(incident.start)}px`,
-                      width: `${pos.x(incident.end) - pos.x(incident.start)}px`,
-                    }}
-                  >
-                    <span class="absolute top-1 left-1 text-xs font-medium text-red-700">
-                      {incident.title}
-                    </span>
-                  </div>
-                )}
-              </For>
+              <span class="absolute top-1 right-2 rounded bg-white/80 px-1 text-xs text-gray-600">
+                {timeLabel(pos.scale("x").min)} – {timeLabel(pos.scale("x").max)}
+              </span>
             )}
           </Overlay>
 

@@ -1,4 +1,14 @@
 export {
+  Band,
+  type BandProps,
+  HLine,
+  type HLineProps,
+  Marker,
+  type MarkerProps,
+  VLine,
+  type VLineProps,
+} from "./annotations.tsx";
+export {
   type ChartPositions,
   Overlay,
   type OverlayProps,
@@ -13,7 +23,6 @@ export {
 } from "./createPluginBus.ts";
 export type { CursorPluginMessage, CursorPluginMessageBus } from "./cursor.ts";
 export type { OnCursorMoveParams } from "./eventPlugins.ts";
-export { HLine, type HLineProps, VLine, type VLineProps } from "./lines.tsx";
 export {
   type ChildrenPlacement,
   type OnCreateMeta,
