@@ -1,0 +1,16 @@
+{
+  "extends": "@dschz/tsconfig/solid.json",
+  "compilerOptions": {
+    "types": ["vite/client", "node"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "rootDir": "../..",
+    // Measure the working tree: the app and its typecheck read the library source, not dist.
+    "paths": {
+      "@dschz/solid-uplot": ["../../packages/solid-uplot/src/index.ts"],
+      "@dschz/solid-uplot/plugins": ["../../packages/solid-uplot/src/plugins/index.ts"]
+    }
+  },
+  "include": ["*.ts", "src/**/*.ts", "src/**/*.tsx"],
+  "exclude": ["node_modules", "dist", "results"]
+}

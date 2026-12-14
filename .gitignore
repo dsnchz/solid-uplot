@@ -13,3 +13,6 @@ test-results/
 playwright-report/
 blob-report/
 playwright/.cache/
+
+# Bench results (machine-specific)
+apps/bench/results/

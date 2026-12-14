@@ -1,0 +1,72 @@
+// Shared by the page (src/main.ts) and the runner (run.ts, executed by Node's type stripping:
+// keep this file free of runtime TypeScript-only syntax such as enums).
+
+export type Lib = "uplot" | "solid";
+export type Family = "hover" | "mount" | "update";
+export type PluginSet = "none" | "focus" | "focus+tooltip";
+
+export type Scenario = {
+  readonly family: Family;
+  readonly series: number;
+  readonly charts: number;
+  readonly plugins: PluginSet;
+};
+
+export type RunResult = {
+  /** Milliseconds per measured unit (one mouse move, one mount, one data update). */
+  readonly samples: number[];
+  /** Canvas paints (uPlot `draw` hook) during the measured units, summed over every chart. */
+  readonly paints: number;
+  /** Median cost of the harness itself (dispatch + macrotask hop + layout read on an empty node). */
+  readonly floor: number;
+  readonly crossOriginIsolated: boolean;
+};
+
+export const LIBS: readonly Lib[] = ["uplot", "solid"];
+
+export const SCENARIOS: readonly Scenario[] = [
+  ...[1, 10, 100].flatMap((series) =>
+    [1, 4].flatMap((charts) =>
+      (["none", "focus", "focus+tooltip"] as const).map((plugins): Scenario => ({
+        family: "hover",
+        series,
+        charts,
+        plugins,
+      })),
+    ),
+  ),
+  ...[10, 100].flatMap((series) =>
+    [1, 4].map((charts): Scenario => ({ family: "mount", series, charts, plugins: "none" })),
+  ),
+  ...[10, 100].map((series): Scenario => ({
+    family: "update",
+    series,
+    charts: 1,
+    plugins: "none",
+  })),
+];
+
+export const scenarioId = (s: Scenario) =>
+  `${s.family} series=${s.series} charts=${s.charts}${s.plugins === "none" ? "" : ` ${s.plugins}`}`;
+
+export const toQuery = (s: Scenario, lib: Lib) =>
+  new URLSearchParams({
+    lib,
+    family: s.family,
+    series: String(s.series),
+    charts: String(s.charts),
+    plugins: s.plugins,
+  }).toString();
+
+export const fromQuery = (search: string): { scenario: Scenario; lib: Lib } => {
+  const q = new URLSearchParams(search);
+  return {
+    lib: q.get("lib") as Lib,
+    scenario: {
+      family: q.get("family") as Family,
+      series: Number(q.get("series")),
+      charts: Number(q.get("charts")),
+      plugins: q.get("plugins") as PluginSet,
+    },
+  };
+};
