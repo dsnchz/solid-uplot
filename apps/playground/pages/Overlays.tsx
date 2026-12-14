@@ -1,4 +1,4 @@
-import { Overlay, SolidUplot } from "@dschz/solid-uplot";
+import { HLine, Overlay, SolidUplot, VLine } from "@dschz/solid-uplot";
 import { type Component, createSignal, For, Show } from "solid-js";
 import type uPlot from "uplot";
 
@@ -29,20 +29,14 @@ export const OverlaysPage: Component = () => {
   const [selected, setSelected] = createSignal<Deploy>();
   let chart: uPlot | undefined;
 
-  const inView =
-    (pos: { scale: (key: string) => { min: number | null; max: number | null } }) =>
-    (t: number) => {
-      const { min, max } = pos.scale("x");
-      return min != null && max != null && t >= min && t <= max;
-    };
-
   return (
     <div class="container mx-auto max-w-6xl p-4">
       <h1 class="mb-2 text-3xl font-bold">Overlays (prototype)</h1>
       <p class="mb-6 text-gray-600">
-        Plain Solid components placed by data value with <code>&lt;Overlay&gt;</code>. Drag across
-        the chart to zoom, move the threshold slider, click a deploy: everything stays on its data
-        point with no uPlot hook code.
+        Plain Solid components placed by data value: <code>&lt;HLine&gt;</code> and{" "}
+        <code>&lt;VLine&gt;</code> for lines, <code>&lt;Overlay&gt;</code> for anything else (the
+        incident band). Drag across the chart to zoom, move the threshold slider, click a deploy:
+        everything stays on its data point with no uPlot hook code.
       </p>
 
       <div class="mb-4 flex flex-wrap items-center gap-6">
@@ -96,49 +90,33 @@ export const OverlaysPage: Component = () => {
             )}
           </Overlay>
 
-          {/* Above the series: threshold line and clickable deploy markers */}
-          <Overlay>
-            {(pos) => (
-              <>
-                <div
-                  class="absolute left-0 w-full border-t-2 border-dashed border-amber-500"
-                  style={{ top: `${pos.y(threshold())}px` }}
-                >
-                  <span class="absolute right-1 -top-5 rounded bg-amber-500 px-1 text-xs text-white">
-                    SLO {threshold()} ms
-                  </span>
-                </div>
+          {/* Above the series: the SLO threshold and clickable deploy markers */}
+          <HLine y={threshold()} stroke="#f59e0b" width={2} dashed>
+            <span class="absolute right-1 -top-5 rounded bg-amber-500 px-1 text-xs text-white">
+              SLO {threshold()} ms
+            </span>
+          </HLine>
 
-                <For each={deploys}>
-                  {(deploy) => (
-                    <Show when={inView(pos)(deploy.time)}>
-                      <div
-                        class="absolute top-0 h-full border-l border-gray-400"
-                        style={{ left: `${pos.x(deploy.time)}px` }}
-                      >
-                        <button
-                          type="button"
-                          title={deploy.title}
-                          class={[
-                            "absolute bottom-1 -left-3 h-6 w-6 rounded-full border-2 border-violet-600 text-xs font-bold",
-                            selected() === deploy
-                              ? "bg-violet-600 text-white"
-                              : "bg-white text-violet-700",
-                          ]}
-                          style={{ "pointer-events": "auto" }}
-                          // uPlot starts a drag-to-zoom on mousedown; keep clicks on the marker
-                          onMouseDown={(e) => e.stopPropagation()}
-                          onClick={() => setSelected(deploy)}
-                        >
-                          D
-                        </button>
-                      </div>
-                    </Show>
-                  )}
-                </For>
-              </>
+          <For each={deploys}>
+            {(deploy) => (
+              <VLine x={deploy.time} stroke="#9ca3af">
+                <button
+                  type="button"
+                  title={deploy.title}
+                  class={[
+                    "absolute bottom-1 -left-3 h-6 w-6 rounded-full border-2 border-violet-600 text-xs font-bold",
+                    selected() === deploy ? "bg-violet-600 text-white" : "bg-white text-violet-700",
+                  ]}
+                  style={{ "pointer-events": "auto" }}
+                  // uPlot starts a drag-to-zoom on mousedown; keep clicks on the marker
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={() => setSelected(deploy)}
+                >
+                  D
+                </button>
+              </VLine>
             )}
-          </Overlay>
+          </For>
         </SolidUplot>
       </div>
 

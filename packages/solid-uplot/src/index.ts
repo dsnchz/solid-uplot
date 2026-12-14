@@ -13,6 +13,7 @@ export {
 } from "./createPluginBus.ts";
 export type { CursorPluginMessage, CursorPluginMessageBus } from "./cursor.ts";
 export type { OnCursorMoveParams } from "./eventPlugins.ts";
+export { HLine, type HLineProps, VLine, type VLineProps } from "./lines.tsx";
 export {
   type ChildrenPlacement,
   type OnCreateMeta,
