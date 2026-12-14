@@ -32,3 +32,4 @@ export {
   type SolidUplotPlugin,
   type SolidUplotProps,
 } from "./SolidUplot.tsx";
+export { Tooltip, type TooltipComponentProps } from "./Tooltip.tsx";
