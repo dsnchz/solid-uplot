@@ -1,4 +1,11 @@
 export {
+  type ChartPositions,
+  Overlay,
+  type OverlayProps,
+  type UplotChart,
+  useChart,
+} from "./chart.tsx";
+export {
   createPluginBus,
   type SolidUplotPluginBus,
   type UplotPluginFactory,

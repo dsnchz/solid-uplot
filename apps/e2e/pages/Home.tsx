@@ -4,6 +4,7 @@ const testPages = [
   { href: "/test-resize", label: "Resize" },
   { href: "/test-tooltip", label: "Tooltip" },
   { href: "/test-layout", label: "Layout" },
+  { href: "/test-overlay", label: "Overlay" },
 ];
 
 export const Home: Component = () => {

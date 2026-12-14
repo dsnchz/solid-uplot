@@ -17,6 +17,12 @@ import {
 import uPlot from "uplot";
 
 import {
+  ChartContext,
+  createChartPositions,
+  createLayoutPlugin,
+  type UplotChart,
+} from "./chart.tsx";
+import {
   createPluginBus,
   type SolidUplotPluginBus,
   type UplotPluginFactory,
@@ -276,7 +282,16 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
   // uPlot needs a connected container (it measures the DOM), so chart creation
   // waits for the first settle instead of running on the raw ref.
   const [ready, setReady] = createSignal(false);
-  const [chart, setChart] = createSignal<{ readonly u: uPlot; readonly autoResize: boolean }>();
+  const [chart, setChart] = createSignal<{
+    readonly u: uPlot;
+    readonly autoResize: boolean;
+    readonly handle: UplotChart;
+  }>();
+  // Bumped on every uPlot scale or size change; `useChart().pos` reads it, so data-positioned
+  // UI re-runs on zoom and resize (and never on cursor moves).
+  const [layout, setLayout] = createSignal(0);
+  const pos = createChartPositions(() => chart()?.u, layout);
+  const chartHandle = () => chart()?.handle;
 
   // What the live chart last received. The update effects skip values it already has —
   // notably the data and size it was just created with, which would otherwise redraw it.
@@ -310,6 +325,8 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
             typeof plugin === "function" ? plugin({ bus: current.bus, owner }) : plugin,
           ),
         ];
+
+        plugins.push(createLayoutPlugin(() => setLayout((n) => n + 1)));
 
         // Add internal cursor move plugin if callback is provided
         if (current.onCursorMove) {
@@ -353,7 +370,15 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
 
         untrack(() => _props.onCreate)?.(instance, { seriesData: getSeriesData(instance) });
 
-        setChart({ u: instance, autoResize: current.autoResize });
+        setChart({
+          u: instance,
+          autoResize: current.autoResize,
+          handle: {
+            u: instance,
+            pos,
+            bus: current.bus as SolidUplotPluginBus,
+          },
+        });
 
         // uPlot measures where the plot sits on the page when the pointer enters it and on window
         // scroll or resize. Children above the chart can move it in the middle of a hover (a
@@ -446,38 +471,40 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
   };
 
   return (
-    <div
-      id={`${_props.id}-root`}
-      ref={_props.ref}
-      class={["solid-uplot", _props.class]}
-      style={{
-        display: "flex",
-        "flex-direction": _props.childrenPlacement === "top" ? "column" : "column-reverse",
-        // When autoResize is enabled, fill the parent container
-        ...(autoResize() && {
-          width: "100%",
-          height: "100%",
-          "min-width": "0",
-        }),
-        ..._props.style,
-      }}
-    >
-      {_props.children}
+    <ChartContext value={chartHandle}>
       <div
-        ref={(el) => (container = el)}
-        class="solid-uplot-chart"
+        id={`${_props.id}-root`}
+        ref={_props.ref}
+        class={["solid-uplot", _props.class]}
         style={{
-          position: "relative",
-          // When autoResize is enabled, use flex to fill remaining space.
-          // flex-basis: 0 prevents content from dictating size (fixes infinite height bug).
-          // min-width/min-height: 0 allow the chart to shrink freely within
-          // the flex container. The parent must provide dimensions — if it
-          // doesn't, the chart collapses to 0px (with a dev-mode warning).
-          ...(autoResize()
-            ? { flex: "1 1 0", "min-height": "0", "min-width": "0" }
-            : reservedSize()),
+          display: "flex",
+          "flex-direction": _props.childrenPlacement === "top" ? "column" : "column-reverse",
+          // When autoResize is enabled, fill the parent container
+          ...(autoResize() && {
+            width: "100%",
+            height: "100%",
+            "min-width": "0",
+          }),
+          ..._props.style,
         }}
-      />
-    </div>
+      >
+        {_props.children}
+        <div
+          ref={(el) => (container = el)}
+          class="solid-uplot-chart"
+          style={{
+            position: "relative",
+            // When autoResize is enabled, use flex to fill remaining space.
+            // flex-basis: 0 prevents content from dictating size (fixes infinite height bug).
+            // min-width/min-height: 0 allow the chart to shrink freely within
+            // the flex container. The parent must provide dimensions — if it
+            // doesn't, the chart collapses to 0px (with a dev-mode warning).
+            ...(autoResize()
+              ? { flex: "1 1 0", "min-height": "0", "min-width": "0" }
+              : reservedSize()),
+          }}
+        />
+      </div>
+    </ChartContext>
   );
 };
