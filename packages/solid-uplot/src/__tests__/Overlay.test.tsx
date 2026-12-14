@@ -3,7 +3,7 @@ import { createSignal } from "solid-js";
 import type uPlot from "uplot";
 import { afterEach, describe, expect, test } from "vitest";
 
-import { Overlay, useChart } from "../chart.tsx";
+import { Overlay, useUplot } from "../chart.tsx";
 import { SolidUplot } from "../SolidUplot.tsx";
 
 // x spans exactly the data, 0..10 (no padding), so x = 5 is the middle of the plot and x = 10 its
@@ -216,8 +216,8 @@ describe("COMPONENT: <Overlay />", () => {
     let renders = 0;
     const PinnedAt5 = () => {
       renders++;
-      const chart = useChart();
-      return <div data-testid="pinned" style={{ left: `${chart()!.pos.x(5)}px` }} />;
+      const { pos } = useUplot();
+      return <div data-testid="pinned" style={{ left: `${pos.x(5)}px` }} />;
     };
 
     test("render in the layer it is given", async () => {
@@ -243,7 +243,7 @@ describe("COMPONENT: <Overlay />", () => {
       ).not.toBeNull();
     });
 
-    test("a component child reads positions with useChart() and follows zoom", async () => {
+    test("a component child reads positions with useUplot() and follows zoom", async () => {
       let u!: uPlot;
       render(() => (
         <SolidUplot
@@ -318,12 +318,12 @@ describe("COMPONENT: <Overlay />", () => {
     });
   });
 
-  test("useChart() reads the chart inside <SolidUplot> and throws outside it", async () => {
+  test("useUplot() reads the chart inside <SolidUplot> and throws outside it", async () => {
     let seen: uPlot | undefined;
     const Probe = () => {
-      const chart = useChart();
+      const { u } = useUplot();
       const status = () => {
-        seen = chart().u;
+        seen = u();
         return "ready";
       };
       return <span data-testid="probe">{status()}</span>;

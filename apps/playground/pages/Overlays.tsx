@@ -1,4 +1,4 @@
-import { Band, HLine, Marker, Overlay, SolidUplot, useChart, VLine } from "@dschz/solid-uplot";
+import { Band, HLine, Marker, Overlay, SolidUplot, useUplot, VLine } from "@dschz/solid-uplot";
 import { type Component, createSignal, For, Show } from "solid-js";
 import type uPlot from "uplot";
 
@@ -32,14 +32,14 @@ const timeLabel = (t: number | null) =>
 
 /**
  * A self-contained legend: dropped into an <Overlay> as a plain child, it reads the chart (series,
- * data, the cursor on the bus) through useChart() instead of receiving props.
+ * data, the cursor on the bus) through useUplot() instead of receiving props.
  */
 const LiveLegend: Component = () => {
-  const chart = useChart();
+  const { u, data, bus } = useUplot();
   const value = () => {
-    const { u, bus, data } = chart(); // always the chart: inside an <Overlay> it exists
-    const idx = bus.data.cursor.state[u.root.id]?.idx;
-    // data(), not u.data: u is not reactive, so a data update under a still cursor would be missed
+    const idx = bus.data.cursor.state[u().root.id]?.idx;
+    // data(), not u().data: the instance is not reactive, so a data update under a still cursor
+    // would be missed
     return idx == null ? "--" : `${data()[1]![idx]} ms`;
   };
 

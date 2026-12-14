@@ -22,7 +22,7 @@ import {
   ChartContext,
   createChartPositions,
   createChartSignalsPlugin,
-  type UplotChart,
+  type UplotContext,
 } from "./chart.tsx";
 import {
   createPluginBus,
@@ -284,28 +284,38 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
   // uPlot needs a connected container (it measures the DOM), so chart creation
   // waits for the first settle instead of running on the raw ref.
   const [ready, setReady] = createSignal(false);
-  const [chart, setChart] = createSignal<{
-    readonly u: uPlot;
-    readonly autoResize: boolean;
-    readonly handle: UplotChart;
-  }>();
-  // Bumped on every uPlot scale or size change; `useChart().pos` reads it, so data-positioned
-  // UI re-runs on zoom and resize (and never on cursor moves).
+  const [chart, setChart] = createSignal<{ readonly u: uPlot; readonly autoResize: boolean }>();
+  // Bumped on every uPlot scale or size change; `pos` reads it, so data-positioned UI re-runs on
+  // zoom and resize (and never on cursor moves).
   const [layout, setLayout] = createSignal(0);
-  // The chart as an async value: pending until uPlot exists. Client-only: on the server it stays
-  // pending, and the nearest <Loading> renders its fallback instead of waiting for it.
-  const chartHandle = createMemo<UplotChart>(
-    () => chart()?.handle ?? new Promise<never>(() => {}),
-    { ssrSource: "client", name: "SolidUplot.chart" },
-  );
-  const pos = createChartPositions(() => chartHandle().u, layout);
+  // The instance as an async value: pending until uPlot exists. Client-only: on the server it
+  // stays pending, and the nearest <Loading> renders its fallback instead of waiting for it.
+  const uplot = createMemo<uPlot>(() => chart()?.u ?? new Promise<never>(() => {}), {
+    ssrSource: "client",
+    name: "SolidUplot.uplot",
+  });
+  const pos = createChartPositions(uplot, layout);
   // Bumped on every uPlot setData. A plain accessor, not a memo: in-place updates keep the same
   // array reference, and a memo would treat them as unchanged.
   const [dataRevision, setDataRevision] = createSignal(0);
   const data = () => {
     dataRevision();
-    return chartHandle().u.data;
+    return uplot().data;
   };
+  // A stable bus for useUplot() to hand out: it forwards to the current `pluginBus` (or the
+  // chart's own), so a destructured `bus` follows a change of the prop.
+  const currentBus = createMemo(() => _props.pluginBus ?? ownBus);
+  const bus: SolidUplotPluginBus<T> = {
+    get data() {
+      return currentBus().data;
+    },
+    // A write never tracks: read the current bus untracked.
+    setData: ((...args: unknown[]) =>
+      (untrack(currentBus).setData as (...a: unknown[]) => void)(
+        ...args,
+      )) as SolidUplotPluginBus<T>["setData"],
+  };
+  const context: UplotContext = { u: uplot, data, pos, bus: bus as SolidUplotPluginBus };
 
   // What the live chart last received. The update effects skip values it already has —
   // notably the data and size it was just created with, which would otherwise redraw it.
@@ -395,16 +405,7 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
 
         untrack(() => _props.onCreate)?.(instance, { seriesData: getSeriesData(instance) });
 
-        setChart({
-          u: instance,
-          autoResize: current.autoResize,
-          handle: {
-            u: instance,
-            data,
-            pos,
-            bus: current.bus as SolidUplotPluginBus,
-          },
-        });
+        setChart({ u: instance, autoResize: current.autoResize });
 
         // uPlot measures where the plot sits on the page when the pointer enters it and on window
         // scroll or resize. Children above the chart can move it in the middle of a hover (a
@@ -497,7 +498,7 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
   };
 
   return (
-    <ChartContext value={{ chart: chartHandle, pos }}>
+    <ChartContext value={context}>
       <div
         id={`${_props.id}-root`}
         ref={_props.ref}

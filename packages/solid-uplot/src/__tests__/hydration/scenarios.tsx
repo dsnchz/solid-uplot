@@ -1,7 +1,7 @@
 import { type Component, Loading } from "solid-js";
 import type uPlot from "uplot";
 
-import { Overlay, useChart } from "../../chart.tsx";
+import { Overlay, useUplot } from "../../chart.tsx";
 import { createPluginBus } from "../../createPluginBus.ts";
 import { focusSeries } from "../../plugins/focusSeries.ts";
 import { legend } from "../../plugins/legend.tsx";
@@ -30,8 +30,8 @@ export type Scenario = {
 
 /** A child that reads the chart: on the server, and until the chart exists, it waits. */
 const ChartId: Component = () => {
-  const chart = useChart();
-  return <span data-client-only="">chart {chart().u.root.id}</span>;
+  const { u } = useUplot();
+  return <span data-client-only="">chart {u().root.id}</span>;
 };
 
 /** Each call returns a fresh scenario, so the server and client halves never share state. */

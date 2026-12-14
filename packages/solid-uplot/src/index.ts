@@ -9,11 +9,11 @@ export {
   type VLineProps,
 } from "./annotations.tsx";
 export {
-  type ChartPositions,
   Overlay,
   type OverlayProps,
-  type UplotChart,
-  useChart,
+  type UplotChartPositions,
+  type UplotContext,
+  useUplot,
 } from "./chart.tsx";
 export {
   createPluginBus,

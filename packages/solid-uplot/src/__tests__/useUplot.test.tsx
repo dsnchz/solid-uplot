@@ -3,7 +3,8 @@ import { createSignal, Loading } from "solid-js";
 import type uPlot from "uplot";
 import { afterEach, describe, expect, test } from "vitest";
 
-import { Overlay, type UplotChart, useChart } from "../chart.tsx";
+import { Overlay, useUplot } from "../chart.tsx";
+import { createPluginBus, type SolidUplotPluginBus } from "../createPluginBus.ts";
 import { SolidUplot } from "../SolidUplot.tsx";
 
 const DATA: uPlot.AlignedData = [
@@ -19,11 +20,11 @@ const text = (testId: string) =>
 const makeReader = () => {
   const seen: uPlot[] = [];
   const Reader = () => {
-    const chart = useChart();
+    const { u } = useUplot();
     const id = () => {
-      const current: UplotChart = chart(); // typed as the chart: never undefined
-      seen.push(current.u);
-      return current.u.root.id;
+      const current: uPlot = u(); // typed as the instance: never undefined
+      seen.push(current);
+      return current.root.id;
     };
     return <span data-testid="reader">{id()}</span>;
   };
@@ -47,7 +48,7 @@ const atCreate = () => {
   };
   return { snapshot, onCreate };
 };
-describe("useChart(): the chart as an async value", () => {
+describe("useUplot(): the chart as an async value", () => {
   afterEach(() => {
     cleanup();
   });
@@ -152,7 +153,7 @@ describe("useChart(): the chart as an async value", () => {
   });
 });
 
-describe("useChart().data(): the chart's data, reactively", () => {
+describe("useUplot().data(): the chart's data, reactively", () => {
   afterEach(() => {
     cleanup();
   });
@@ -167,10 +168,10 @@ describe("useChart().data(): the chart's data, reactively", () => {
       [10, 20, 30],
     ]);
     const FirstValue = () => {
-      const chart = useChart();
+      const { data } = useUplot();
       const first = () => {
         runs++;
-        return chart().data()[1]![0];
+        return data()[1]![0];
       };
       return <span data-testid="first">{first()}</span>;
     };
@@ -221,10 +222,9 @@ describe("useChart().data(): the chart's data, reactively", () => {
     ]);
     // The live-legend pattern: the index comes from the bus, the value from data().
     const Hovered = () => {
-      const chart = useChart();
+      const { u, data, bus } = useUplot();
       const value = () => {
-        const { bus, data, u } = chart();
-        const idx = bus.data.cursor.state[u.root.id]?.idx;
+        const idx = bus.data.cursor.state[u().root.id]?.idx;
         return idx == null ? "--" : String(data()[1]![idx]);
       };
       return <span data-testid="hovered">{value()}</span>;
@@ -258,5 +258,90 @@ describe("useChart().data(): the chart's data, reactively", () => {
       [10, 55, 30],
     ]);
     await waitFor(() => expect(text("hovered")).toBe("55"));
+  });
+});
+
+describe("useUplot(): destructured once, correct for the component's lifetime", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  test("bus does not wait for the chart", async () => {
+    const { snapshot, onCreate } = atCreate();
+    const Source = () => {
+      const { bus } = useUplot();
+      return <span data-testid="reader">source: {bus.data.cursor.sourceId ?? "none"}</span>;
+    };
+    render(() => (
+      <SolidUplot width={400} height={200} data={DATA} series={SERIES} onCreate={onCreate}>
+        <Source />
+      </SolidUplot>
+    ));
+
+    await waitFor(() => expect(snapshot.created).toHaveLength(1));
+    expect(snapshot.reader).toBe("source: none"); // rendered before the chart existed
+  });
+
+  test("bus follows a change of the pluginBus prop", async () => {
+    type Marked = { marker?: string };
+    const busA = createPluginBus<Marked>();
+    const busB = createPluginBus<Marked>();
+    busA.setData((s) => {
+      s.marker = "from A";
+    });
+    busB.setData((s) => {
+      s.marker = "from B";
+    });
+    const [bus, setBus] = createSignal(busA);
+    let destructured!: SolidUplotPluginBus<Marked>;
+    const Marker = () => {
+      const { bus } = useUplot<Marked>();
+      destructured = bus;
+      return <span data-testid="marker">{bus.data.marker}</span>;
+    };
+    render(() => (
+      <SolidUplot width={400} height={200} data={DATA} series={SERIES} pluginBus={bus()}>
+        <Marker />
+      </SolidUplot>
+    ));
+    await waitFor(() => expect(text("marker")).toBe("from A"));
+
+    setBus(busB);
+    await waitFor(() => expect(text("marker")).toBe("from B"));
+
+    // Writes go to the current bus too.
+    destructured.setData((s) => {
+      s.marker = "written";
+    });
+    await waitFor(() => expect(text("marker")).toBe("written"));
+    expect(busB.data.marker).toBe("written");
+    expect(busA.data.marker).toBe("from A");
+  });
+
+  test("u follows a recreated chart", async () => {
+    const created: uPlot[] = [];
+    const seen: uPlot[] = [];
+    const [scales, setScales] = createSignal<uPlot.Scales>({ x: { time: false } });
+    const Instance = () => {
+      const { u } = useUplot();
+      return <span data-testid="reader">{(seen.push(u()), "ready")}</span>;
+    };
+    render(() => (
+      <SolidUplot
+        width={400}
+        height={200}
+        data={DATA}
+        series={SERIES}
+        scales={scales()}
+        onCreate={(c) => created.push(c)}
+      >
+        <Instance />
+      </SolidUplot>
+    ));
+    await waitFor(() => expect(seen).toContain(created[0]));
+
+    setScales({ x: { time: false, auto: false, range: [0, 10] } }); // recreates the chart
+    await waitFor(() => expect(created).toHaveLength(2));
+    await waitFor(() => expect(seen.at(-1)).toBe(created[1]));
   });
 });
