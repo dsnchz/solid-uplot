@@ -5,7 +5,7 @@
 # @dschz/solid-uplot
 
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![uPlot](https://img.shields.io/badge/uPlot-%3E%3D1.6.32-orange)](https://github.com/leeoniya/uPlot)
+[![uPlot](https://img.shields.io/badge/uPlot-~1.6.32-orange)](https://github.com/leeoniya/uPlot)
 [![npm](https://img.shields.io/npm/v/@dschz/solid-uplot?color=blue)](https://www.npmjs.com/package/@dschz/solid-uplot)
 [![Bundle Size](https://img.shields.io/bundlephobia/minzip/@dschz/solid-uplot)](https://bundlephobia.com/package/@dschz/solid-uplot)
 [![JSR](https://jsr.io/badges/@dschz/solid-uplot/score)](https://jsr.io/@dschz/solid-uplot)
@@ -35,7 +35,7 @@ yarn add solid-js @solidjs/web uplot @dschz/solid-uplot
 bun install solid-js @solidjs/web uplot @dschz/solid-uplot
 ```
 
-Requires Solid 2.0 (`solid-js` and `@solidjs/web` `^2.0.0`) and `uplot >=1.6.32`, with `"jsx": "preserve"` and `"jsxImportSource": "@solidjs/web"` in your tsconfig. On Solid 1.x, use `@dschz/solid-uplot@^0.6` (see [Migrating from 0.6.x to 1.0](#-migrating-from-06x-to-10)).
+Requires Solid 2.0 (`solid-js` and `@solidjs/web` `^2.0.0`) and `uplot ~1.6.32` (1.6.32 or a later 1.6.x; 1.7 is not supported yet), with `"jsx": "preserve"` and `"jsxImportSource": "@solidjs/web"` in your tsconfig. On Solid 1.x, use `@dschz/solid-uplot@^0.6` (see [Migrating from 0.6.x to 1.0](#-migrating-from-06x-to-10)).
 
 `<SolidUplot>` imports uPlot's stylesheet (`uplot/dist/uPlot.min.css`) itself, so your bundler must handle CSS imports. Vite does; esbuild emits a separate `.css` file that your page has to link.
 

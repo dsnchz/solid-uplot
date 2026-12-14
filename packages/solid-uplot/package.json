@@ -115,13 +115,13 @@
     "jsr": "0.16.1",
     "solid-js": "2.0.5",
     "typescript": "6.0.3",
-    "uplot": "^1.6.32",
+    "uplot": "~1.6.32",
     "vite": "8.4.2",
     "vitest": "5.1.2"
   },
   "peerDependencies": {
     "@solidjs/web": "^2.0.0",
     "solid-js": "^2.0.0",
-    "uplot": ">=1.6.32"
+    "uplot": "~1.6.32"
   }
 }

@@ -26,7 +26,7 @@
         "@dschz/solid-uplot": "workspace:*",
         "@solidjs/web": "2.0.5",
         "solid-js": "2.0.5",
-        "uplot": "^1.6.32",
+        "uplot": "~1.6.32",
       },
       "devDependencies": {
         "@dschz/tsconfig": "workspace:*",
@@ -45,7 +45,7 @@
         "@solidjs/router": "2.0.1",
         "@solidjs/web": "2.0.5",
         "solid-js": "2.0.5",
-        "uplot": "^1.6.32",
+        "uplot": "~1.6.32",
       },
       "devDependencies": {
         "@dschz/tsconfig": "workspace:*",
@@ -66,7 +66,7 @@
         "@solidjs/router": "2.0.1",
         "@solidjs/web": "2.0.5",
         "solid-js": "2.0.5",
-        "uplot": "^1.6.32",
+        "uplot": "~1.6.32",
       },
       "devDependencies": {
         "@dschz/tsconfig": "workspace:*",
@@ -97,14 +97,14 @@
         "jsr": "0.16.1",
         "solid-js": "2.0.5",
         "typescript": "6.0.3",
-        "uplot": "^1.6.32",
+        "uplot": "~1.6.32",
         "vite": "8.4.2",
         "vitest": "5.1.2",
       },
       "peerDependencies": {
         "@solidjs/web": "^2.0.0",
         "solid-js": "^2.0.0",
-        "uplot": ">=1.6.32",
+        "uplot": "~1.6.32",
       },
     },
     "packages/tsconfig": {

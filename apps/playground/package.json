@@ -14,7 +14,7 @@
     "@solidjs/router": "2.0.1",
     "@solidjs/web": "2.0.5",
     "solid-js": "2.0.5",
-    "uplot": "^1.6.32"
+    "uplot": "~1.6.32"
   },
   "devDependencies": {
     "@dschz/tsconfig": "workspace:*",
