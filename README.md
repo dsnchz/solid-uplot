@@ -304,6 +304,56 @@ const MyTooltip = (props: { idx: number }) => {
 - `fixed` positions it in viewport coordinates, for charts in dialogs and other fixed contexts. `onPositionCalculated` adjusts or replaces the position.
 - Children: a function of the cursor (`idx`, `xValue`, `position`; always defined while the tooltip shows) or plain JSX that reads `useUplot()`.
 
+#### Events under the crosshair
+
+The tooltip's cursor comes from the bus: it is `bus.data.cursor.state[u().root.id]`, narrowed to defined while the tooltip shows. Any chart child can read it there, not only the tooltip. Event markers that light up as the crosshair reaches them, and a tooltip that lists the events under it, read the same cursor:
+
+```tsx
+import { For } from "solid-js";
+import { Marker, SolidUplot, Tooltip, useUplot } from "@dschz/solid-uplot";
+
+const events = [
+  { time: deployTime, value: 42, label: "Deploy v2.3" },
+  { time: alertTime, value: 88, label: "Alert fired" },
+];
+
+/** True while this chart's crosshair is within 6px of x value `x`. */
+const useNearCursor = () => {
+  const { u, pos, bus } = useUplot();
+  return (x: number) => {
+    const cursor = bus.data.cursor.state[u().root.id];
+    return cursor != null && Math.abs(pos.x(x) - cursor.position.left) <= 6;
+  };
+};
+
+const EventDot = (props: { time: number }) => {
+  const near = useNearCursor();
+  return <span class={["dot", near(props.time) && "active"]} />;
+};
+
+const EventsHere = () => {
+  const near = useNearCursor();
+  return <For each={events.filter((e) => near(e.time))}>{(e) => <div>{e.label}</div>}</For>;
+};
+
+<SolidUplot data={data} series={series}>
+  <For each={events}>
+    {(e) => (
+      <Marker x={e.time} y={e.value}>
+        <EventDot time={e.time} />
+      </Marker>
+    )}
+  </For>
+  <Tooltip>
+    <EventsHere />
+  </Tooltip>
+</SolidUplot>;
+```
+
+- Compare pixels, not values. `cursor.xValue` is the x of the nearest sample, so an event between two samples never equals it.
+- `pos` follows zoom, so the match stays right when the scale changes under a still crosshair: the end of a drag-zoom, or streaming data moving the x range.
+- The marker needs no pointer events to light up: it reads the cursor, it doesn't listen for the mouse.
+
 ### `<Legend>`
 
 ```tsx

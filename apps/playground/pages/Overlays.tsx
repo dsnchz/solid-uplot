@@ -5,6 +5,7 @@ import {
   Marker,
   Overlay,
   SolidUplot,
+  Tooltip,
   useUplot,
   VLine,
 } from "@dschz/solid-uplot";
@@ -22,7 +23,11 @@ const latency = xs.map((_, i) => {
 });
 const data: uPlot.AlignedData = [xs, latency];
 
-type Deploy = { readonly id: string; readonly time: number; readonly title: string };
+type Deploy = {
+  readonly id: string;
+  readonly time: number;
+  readonly title: string;
+};
 
 const deploys: Deploy[] = [
   { id: "d1", time: START + 40 * STEP, title: "api v2.31.0" },
@@ -31,7 +36,13 @@ const deploys: Deploy[] = [
   { id: "d4", time: START + 240 * STEP, title: "web v5.4.0" },
 ];
 
-const incidents = [{ start: START + 150 * STEP, end: START + 175 * STEP, title: "Cache stampede" }];
+const incidents = [
+  {
+    start: START + 150 * STEP,
+    end: START + 175 * STEP,
+    title: "Cache stampede",
+  },
+];
 
 const peakIdx = latency.indexOf(Math.max(...latency));
 const peak = { time: xs[peakIdx]!, value: latency[peakIdx]! };
@@ -60,6 +71,66 @@ const LiveLegend: Component = () => {
   );
 };
 
+/**
+ * True while the crosshair is within 6px of x value `x`. Reads the cursor from the bus, so any
+ * chart child can use it: the deploy markers light up with it, the tooltip lists deploys with it.
+ * Pixels rather than values: a deploy between two samples never equals the cursor's x value.
+ */
+const useNearCursor = () => {
+  const { u, pos, bus } = useUplot();
+  return (x: number) => {
+    const cursor = bus.data.cursor.state[u().root.id];
+    return cursor != null && Math.abs(pos.x(x) - cursor.position.left) <= 6;
+  };
+};
+
+/** Tooltip content: the value under the crosshair, and the deploys there. */
+const CursorTooltip: Component = () => {
+  const { u, data, bus } = useUplot();
+  const near = useNearCursor();
+  const idx = () => bus.data.cursor.state[u().root.id]?.idx;
+
+  return (
+    <div class="rounded border border-gray-200 bg-white px-2 py-1 text-xs shadow">
+      <Show when={idx() != null}>
+        <div class="text-gray-500">{timeLabel(data()[0][idx()!] ?? null)}</div>
+        <div>
+          p95 latency: <strong>{data()[1]![idx()!]} ms</strong>
+        </div>
+      </Show>
+      <For each={deploys.filter((d) => near(d.time))}>
+        {(deploy) => <div class="mt-1 font-medium text-violet-700">Deploy: {deploy.title}</div>}
+      </For>
+    </div>
+  );
+};
+
+/** A deploy marker's button: lights up when the crosshair reaches its deploy. */
+const DeployButton: Component<{
+  deploy: Deploy;
+  selected: boolean;
+  onSelect: () => void;
+}> = (props) => {
+  const near = useNearCursor();
+  return (
+    <button
+      type="button"
+      title={props.deploy.title}
+      class={[
+        "absolute bottom-1 -left-3 h-6 w-6 rounded-full border-2 border-violet-600 text-xs font-bold",
+        props.selected ? "bg-violet-600 text-white" : "bg-white text-violet-700",
+        near(props.deploy.time) && "ring-4 ring-violet-300",
+      ]}
+      style={{ "pointer-events": "auto" }}
+      // uPlot starts a drag-to-zoom on mousedown; keep clicks on the marker
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={() => props.onSelect()}
+    >
+      D
+    </button>
+  );
+};
+
 export const OverlaysPage: Component = () => {
   const [threshold, setThreshold] = createSignal(300);
   const [selected, setSelected] = createSignal<Deploy>();
@@ -72,9 +143,10 @@ export const OverlaysPage: Component = () => {
         Plain Solid components placed by data value: <code>&lt;HLine&gt;</code>,{" "}
         <code>&lt;VLine&gt;</code>, <code>&lt;Band&gt;</code>, <code>&lt;Marker&gt;</code>, and{" "}
         <code>&lt;Overlay&gt;</code> for anything else, either as a function of positions or with
-        plain components inside; <code>&lt;Legend&gt;</code> for the live legend (top left). Drag
-        across the chart to zoom, move the threshold slider, click a deploy: everything stays on its
-        data point with no uPlot hook code.
+        plain components inside; <code>&lt;Legend&gt;</code> for the live legend (top left);{" "}
+        <code>&lt;Tooltip&gt;</code> for the value and deploys under the crosshair, which also
+        lights up the deploy markers it passes. Drag across the chart to zoom, move the threshold
+        slider, click a deploy: everything stays on its data point with no uPlot hook code.
       </p>
 
       <div class="mb-4 flex flex-wrap items-center gap-6">
@@ -151,23 +223,19 @@ export const OverlaysPage: Component = () => {
           <For each={deploys}>
             {(deploy) => (
               <VLine x={deploy.time} stroke="#9ca3af">
-                <button
-                  type="button"
-                  title={deploy.title}
-                  class={[
-                    "absolute bottom-1 -left-3 h-6 w-6 rounded-full border-2 border-violet-600 text-xs font-bold",
-                    selected() === deploy ? "bg-violet-600 text-white" : "bg-white text-violet-700",
-                  ]}
-                  style={{ "pointer-events": "auto" }}
-                  // uPlot starts a drag-to-zoom on mousedown; keep clicks on the marker
-                  onMouseDown={(e) => e.stopPropagation()}
-                  onClick={() => setSelected(deploy)}
-                >
-                  D
-                </button>
+                <DeployButton
+                  deploy={deploy}
+                  selected={selected() === deploy}
+                  onSelect={() => setSelected(deploy)}
+                />
               </VLine>
             )}
           </For>
+
+          {/* The tooltip and the deploy buttons read the same cursor from the bus */}
+          <Tooltip placement="top-right">
+            <CursorTooltip />
+          </Tooltip>
         </SolidUplot>
       </div>
 

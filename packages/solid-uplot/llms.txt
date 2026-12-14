@@ -149,7 +149,11 @@ const Value = (props: { idx: number }) => {
   clipped). Props: `placement` (`"top-left"` default, `"top-right"`, `"bottom-left"`,
   `"bottom-right"`, flipped to stay in the viewport), `fixed` (dialogs/modals),
   `onPositionCalculated(pos, placement)`, `id`, `class`, `style`, `zIndex` (20). Children:
-  `{(cursor) => ...}` (`cursor()` = `CursorData`, defined while shown) or plain JSX.
+  `{(cursor) => ...}` (`cursor()` = `CursorData`, defined while shown) or plain JSX. That cursor
+  is `bus.data.cursor.state[u().root.id]`; any chart child can read it there. Events under the
+  crosshair (a `<Marker>` that lights up, a tooltip that lists it): compare in pixels,
+  `Math.abs(pos.x(event.x) - cursor.position.left) <= 6`, never `event.x === cursor.xValue`
+  (`xValue` is the nearest sample's x). `pos` follows zoom, so it stays right under a still cursor.
 - `<Legend>`: top corner of the plotting area. Props: `placement` (`"top-left"` default or
   `"top-right"`), `pxOffset` (8), `id`, `class`, `style`, `zIndex` (10). Capped to the plotting
   area on every resize; `pointer-events: none` (set `auto` on clickable items).

@@ -3,6 +3,6 @@
   "compilerOptions": {
     "types": ["vite/client"]
   },
-  "include": ["*.ts", "*.tsx", "pages/**/*.ts", "pages/**/*.tsx"],
+  "include": ["*.ts", "*.tsx", "pages/**/*.ts", "pages/**/*.tsx", "__tests__/**/*.ts"],
   "exclude": ["node_modules", "dist"]
 }
