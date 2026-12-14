@@ -1,4 +1,4 @@
-import { createStream, type MountFn, mountUplot } from "./charts.ts";
+import { createStream, type Mounted, type MountFn, mountUplot } from "./charts.ts";
 import { fromQuery, type RunResult } from "./scenarios.ts";
 import { mountSolid } from "./solid.tsx";
 
@@ -8,12 +8,16 @@ const MOUNT_WARMUP = 3;
 const MOUNT_REPS = 20;
 const UPDATE_WARMUP = 20;
 const UPDATE_REPS = 100;
+const ZOOM_WARMUP = 20;
+const ZOOM_REPS = 100;
 const FLOOR_REPS = 50;
 const WAIT_LIMIT_MS = 5000;
 
 declare global {
   interface Window {
     __bench: { run: () => Promise<RunResult> };
+    /** The charts mounted by `?inspect`. */
+    __inspect?: Mounted;
   }
 }
 
@@ -113,6 +117,27 @@ const run = async (): Promise<RunResult> => {
     m.destroy();
   }
 
+  if (scenario.family === "zoom") {
+    const m = await mountAndPaint();
+    const u = m.uplots()[0]!;
+    let measuredPaints = 0;
+    for (let i = 0; i < ZOOM_WARMUP + ZOOM_REPS; i++) {
+      // A 200-point window sliding back and forth over the data.
+      const min = (i % 60) * 4;
+      const before = paints;
+      const t0 = performance.now();
+      u.setScale("x", { min, max: min + 200 });
+      await waitFor(() => paints > before);
+      void document.documentElement.offsetHeight;
+      if (i >= ZOOM_WARMUP) {
+        samples.push(performance.now() - t0);
+        measuredPaints += paints - before;
+      }
+    }
+    m.destroy();
+    paints = measuredPaints;
+  }
+
   if (scenario.family === "hover") {
     const m = await mountAndPaint();
     const over = m.overs()[0]!;
@@ -166,7 +191,7 @@ window.__bench = { run };
 if (new URLSearchParams(location.search).has("inspect")) {
   const { lib, scenario } = fromQuery(location.search);
   const mount: MountFn = lib === "uplot" ? mountUplot : mountSolid;
-  mount(
+  window.__inspect = mount(
     document.getElementById("root")!,
     scenario,
     createStream(scenario.series).initial(),

@@ -2,7 +2,7 @@
 // keep this file free of runtime TypeScript-only syntax such as enums).
 
 export type Lib = "uplot" | "solid";
-export type Family = "hover" | "mount" | "update";
+export type Family = "hover" | "mount" | "update" | "zoom";
 export type PluginSet = "none" | "focus" | "focus+tooltip" | "legend";
 
 export const hasFocus = (plugins: PluginSet) => plugins.startsWith("focus");
@@ -12,6 +12,8 @@ export type Scenario = {
   readonly series: number;
   readonly charts: number;
   readonly plugins: PluginSet;
+  /** Markers pinned to x values (zoom family): hand-written DOM on uPlot, `<Overlay>` on solid. */
+  readonly overlays?: number;
 };
 
 export type RunResult = {
@@ -53,10 +55,18 @@ export const SCENARIOS: readonly Scenario[] = [
     charts: 1,
     plugins: "none",
   })),
+  ...[10, 100].map((overlays): Scenario => ({
+    family: "zoom",
+    series: 10,
+    charts: 1,
+    plugins: "none",
+    overlays,
+  })),
 ];
 
 export const scenarioId = (s: Scenario) =>
-  `${s.family} series=${s.series} charts=${s.charts}${s.plugins === "none" ? "" : ` ${s.plugins}`}`;
+  `${s.family} series=${s.series} charts=${s.charts}${s.plugins === "none" ? "" : ` ${s.plugins}`}` +
+  (s.overlays ? ` overlays=${s.overlays}` : "");
 
 export const toQuery = (s: Scenario, lib: Lib) =>
   new URLSearchParams({
@@ -65,6 +75,7 @@ export const toQuery = (s: Scenario, lib: Lib) =>
     series: String(s.series),
     charts: String(s.charts),
     plugins: s.plugins,
+    overlays: String(s.overlays ?? 0),
   }).toString();
 
 export const fromQuery = (search: string): { scenario: Scenario; lib: Lib } => {
@@ -76,6 +87,7 @@ export const fromQuery = (search: string): { scenario: Scenario; lib: Lib } => {
       series: Number(q.get("series")),
       charts: Number(q.get("charts")),
       plugins: q.get("plugins") as PluginSet,
+      overlays: Number(q.get("overlays") ?? 0),
     },
   };
 };

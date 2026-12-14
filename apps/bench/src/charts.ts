@@ -16,6 +16,8 @@ const SYNC_KEY = "bench";
 export type Mounted = {
   /** Every chart's `.u-over`, in mount order (filled once the charts exist). */
   readonly overs: () => HTMLElement[];
+  /** Every chart's uPlot instance, in mount order. */
+  readonly uplots: () => uPlot[];
   readonly setData: (data: uPlot.AlignedData) => void;
   readonly destroy: () => void;
 };
@@ -73,6 +75,45 @@ export const createStream = (series: number) => {
   return { initial, advance };
 };
 
+/** x values for `n` markers, spread evenly over the data. */
+export const markerXs = (n: number) =>
+  Array.from({ length: n }, (_, i) => (i + 0.5) * (POINTS / n));
+
+const MARKER_STYLE = "position:absolute;top:0;width:1px;height:100%;background:#888";
+
+/**
+ * Markers the way a raw uPlot app writes them (the snippet in issue #5): DOM nodes in `u.over`,
+ * re-positioned in the setScale and setSize hooks.
+ */
+const handWrittenMarkers = (xs: number[]): uPlot.Hooks.Arrays => {
+  const layer = document.createElement("div");
+  layer.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none";
+  const markers = xs.map(() => {
+    const el = layer.appendChild(document.createElement("div"));
+    el.style.cssText = MARKER_STYLE;
+    return el;
+  });
+  const place = (u: uPlot) =>
+    markers.forEach((el, i) => {
+      el.style.left = `${u.valToPos(xs[i]!, "x")}px`;
+    });
+
+  return {
+    ready: [
+      (u) => {
+        u.over.appendChild(layer);
+        place(u);
+      },
+    ],
+    setScale: [
+      (u, key) => {
+        if (key === "x") place(u);
+      },
+    ],
+    setSize: [place],
+  };
+};
+
 const color = (i: number) => `hsl(${(i * 137.5) % 360} 70% 45%)`;
 
 /** Options both libraries receive, so the comparison is like for like. */
@@ -108,7 +149,10 @@ export const mountUplot: MountFn = (container, s, data, onPaint) => {
         // uPlot's built-in legend: a row per series with its value at the cursor, updated on
         // every move. The solid side renders the same rows through the legend plugin.
         ...(s.plugins === "legend" && { legend: { show: true } }),
-        hooks: { draw: [onPaint] },
+        hooks: {
+          draw: [onPaint],
+          ...(s.overlays ? handWrittenMarkers(markerXs(s.overlays)) : {}),
+        },
       },
       data,
       el,
@@ -117,6 +161,7 @@ export const mountUplot: MountFn = (container, s, data, onPaint) => {
 
   return {
     overs: () => charts.map((u) => u.over),
+    uplots: () => charts,
     setData: (next) => charts.forEach((u) => u.setData(next)),
     destroy: () => {
       charts.forEach((u) => u.destroy());
