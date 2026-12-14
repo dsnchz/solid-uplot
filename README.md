@@ -623,18 +623,20 @@ type SolidUplotEvents = {
   readonly onCursorMove?: (params: OnCursorMoveParams) => void;
 };
 
-// Main component props (extends all uPlot.Options except plugins, width, height)
+// Main component props (extends all uPlot.Options except plugins, width, height, data)
 type SolidUplotProps<T extends Record<string, unknown> = Record<string, unknown>> =
   SolidUplotOptions<T> &
     SolidUplotEvents & {
-      // Ref callback to access the chart container element
+      // ref, class and style apply to the outer wrapper div.solid-uplot (id `${id}-root`),
+      // which holds the children and the chart's own div.solid-uplot-chart
+
+      // Ref to the outer wrapper element
       ref?: JSX.Ref<HTMLDivElement>;
 
-      // CSS class name for the chart container (default: "solid-uplot")
-      // Additional classes will be appended to the default class
+      // Classes for the outer wrapper, added after the default "solid-uplot"
       class?: string;
 
-      // CSS styles for the chart container (position is managed internally)
+      // CSS styles for the outer wrapper (position is not accepted)
       style?: Omit<JSX.CSSProperties, "position">;
 
       // Enable automatic resizing to fit container (default: false)
@@ -901,6 +903,22 @@ const FullFeaturedChart = () => {
 ### Responsive Chart
 
 ```tsx
+import { SolidUplot } from "@dschz/solid-uplot";
+import { tooltip } from "@dschz/solid-uplot/plugins";
+import type uPlot from "uplot";
+
+// MyTooltip is the tooltip component from "Chart with All Plugins" above.
+const data: uPlot.AlignedData = [
+  [0, 1, 2, 3],
+  [10, 20, 30, 40],
+  [15, 25, 35, 45],
+];
+const series: uPlot.Series[] = [
+  {},
+  { label: "Series 1", stroke: "#1f77b4" },
+  { label: "Series 2", stroke: "#ff7f0e" },
+];
+
 const ResponsiveChart = () => {
   return (
     <div style={{ width: "100%", height: "400px", border: "1px solid #ccc" }}>
@@ -913,6 +931,10 @@ const ResponsiveChart = () => {
 ### External Integration
 
 ```tsx
+import { createPluginBus, SolidUplot } from "@dschz/solid-uplot";
+import { focusSeries, type FocusSeriesPluginMessageBus } from "@dschz/solid-uplot/plugins";
+
+// data and series as in "Responsive Chart" above.
 const Dashboard = () => {
   // Created by the app, not the chart, so the buttons below can write focus to it
   const bus = createPluginBus<FocusSeriesPluginMessageBus>();
@@ -943,6 +965,18 @@ Charts that share a bus share plugin state: hovering one chart focuses the same 
 import { SolidUplot, createPluginBus } from "@dschz/solid-uplot";
 import { focusSeries, tooltip } from "@dschz/solid-uplot/plugins";
 import type { FocusSeriesPluginMessageBus } from "@dschz/solid-uplot/plugins";
+import type uPlot from "uplot";
+
+// MyTooltip is the tooltip component from "Chart with All Plugins" above.
+const series: uPlot.Series[] = [{}, { label: "Usage %", stroke: "#1f77b4" }];
+const cpuData: uPlot.AlignedData = [
+  [0, 1, 2, 3],
+  [35, 52, 48, 61],
+];
+const memoryData: uPlot.AlignedData = [
+  [0, 1, 2, 3],
+  [62, 64, 71, 69],
+];
 
 const SyncedCharts = () => {
   // One bus for both charts, so focus is mirrored across them

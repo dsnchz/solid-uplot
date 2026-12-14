@@ -105,13 +105,13 @@ type SolidUplotEvents = {
  */
 export type SolidUplotProps<T extends VoidStruct = VoidStruct> = SolidUplotOptions<T> &
   SolidUplotEvents & {
-    /** Class name for the chart container */
+    /** Classes for the outer wrapper `div.solid-uplot`, added after `solid-uplot` */
     readonly class?: string;
 
-    /** CSS styles for the chart container (position is managed internally) */
+    /** CSS styles for the outer wrapper `div.solid-uplot` (`position` is not accepted) */
     readonly style?: Omit<JSX.CSSProperties, "position">;
 
-    /** Ref callback to access the chart container element */
+    /** Ref to the outer wrapper `div.solid-uplot` (id `${id}-root`) */
     readonly ref?: JSX.Ref<HTMLDivElement>;
 
     /**
