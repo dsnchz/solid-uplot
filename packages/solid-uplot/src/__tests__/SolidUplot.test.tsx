@@ -732,6 +732,155 @@ describe("PLUGIN: focusSeries", () => {
   });
 });
 
+// Hover is the hot path: every canvas paint redraws every series, axis and grid line. These
+// tests count real paints (uPlot's `draw` hook) while the pointer moves, and pin uPlot's own
+// focus behavior: repaint when the focused series change, never otherwise.
+describe("PLUGIN: focusSeries paints", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  // Three flat series on a fixed 0–100 scale: the pointer's distance to each series is the
+  // same at every x, so a horizontal move keeps (or never gains) focus.
+  const S1 = 10;
+  const S2 = 50;
+  const BETWEEN = 30; // 20 units from S1 and S2: ~50px on this chart, far past pxThreshold 5
+
+  const renderFlatChart = async (bus = createPluginBus<FocusSeriesPluginMessageBus>()) => {
+    let u!: uPlot;
+    let paints = 0;
+
+    render(() => (
+      <SolidUplot
+        width={600}
+        height={300}
+        data={[
+          [1, 2, 3, 4, 5],
+          [S1, S1, S1, S1, S1],
+          [S2, S2, S2, S2, S2],
+          [90, 90, 90, 90, 90],
+        ]}
+        series={[{}, { label: "S1" }, { label: "S2" }, { label: "S3" }]}
+        scales={{ x: { time: false }, y: { range: [0, 100] } }}
+        pluginBus={bus}
+        plugins={[
+          focusSeries({ pxThreshold: 5 }),
+          {
+            hooks: {
+              draw: () => {
+                paints++;
+              },
+            },
+          },
+        ]}
+        onCreate={(chart) => {
+          u = chart;
+        }}
+      />
+    ));
+
+    await waitFor(() => expect(u).toBeDefined());
+    await settle();
+
+    return { u: () => u, paints: () => paints };
+  };
+
+  // uPlot commits redraws on a microtask, and Solid commits bus writes on one.
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  const enter = async (u: uPlot) => {
+    u.over.dispatchEvent(new MouseEvent("pointerenter"));
+    u.over.dispatchEvent(new MouseEvent("mouseenter"));
+    await settle();
+  };
+
+  const leave = async (u: uPlot) => {
+    u.over.dispatchEvent(new MouseEvent("pointerleave"));
+    u.over.dispatchEvent(new MouseEvent("mouseleave"));
+    await settle();
+  };
+
+  /** Move to data index `x` (1–5), 1px below the y of `value`. jsdom's over rect is at 0,0. */
+  const moveTo = async (u: uPlot, x: number, value: number) => {
+    u.over.dispatchEvent(
+      new MouseEvent("mousemove", {
+        bubbles: true,
+        clientX: u.valToPos(x, "x"),
+        clientY: u.valToPos(value, "y") + 1,
+      }),
+    );
+    await settle();
+  };
+
+  const alphas = (u: uPlot) => u.series.slice(1).map((s) => s.alpha);
+
+  test("moving along one series paints once, when focus starts", async () => {
+    const chart = await renderFlatChart();
+    await enter(chart.u());
+    const before = chart.paints();
+
+    for (const x of [1, 2, 3, 4, 5]) await moveTo(chart.u(), x, S1);
+
+    expect(chart.paints() - before).toBe(1);
+    expect(alphas(chart.u())).toEqual([1, 0.1, 0.1]);
+  });
+
+  test("moving where no series is in range never paints", async () => {
+    const chart = await renderFlatChart();
+    await enter(chart.u());
+    const before = chart.paints();
+
+    for (const x of [1, 2, 3, 4, 5]) await moveTo(chart.u(), x, BETWEEN);
+
+    expect(chart.paints() - before).toBe(0);
+    expect(alphas(chart.u())).toEqual([1, 1, 1]);
+  });
+
+  test("paints once per focus change, and once more on leave to restore every series", async () => {
+    const chart = await renderFlatChart();
+    await enter(chart.u());
+    const before = chart.paints();
+
+    for (const x of [1, 2]) await moveTo(chart.u(), x, S1);
+    for (const x of [3, 4]) await moveTo(chart.u(), x, S2);
+    expect(chart.paints() - before).toBe(2);
+    expect(alphas(chart.u())).toEqual([0.1, 1, 0.1]);
+
+    await leave(chart.u());
+    expect(chart.paints() - before).toBe(3);
+    expect(alphas(chart.u())).toEqual([1, 1, 1]);
+  });
+
+  test("re-entering on the series focused before leaving dims the others again", async () => {
+    const chart = await renderFlatChart();
+
+    await enter(chart.u());
+    await moveTo(chart.u(), 1, S1);
+    await leave(chart.u());
+    expect(alphas(chart.u())).toEqual([1, 1, 1]);
+
+    await enter(chart.u());
+    await moveTo(chart.u(), 2, S1);
+    expect(alphas(chart.u())).toEqual([1, 0.1, 0.1]);
+  });
+
+  test("a chart sharing the bus mirrors every focus change, painting once per change", async () => {
+    const bus = createPluginBus<FocusSeriesPluginMessageBus>();
+    const source = await renderFlatChart(bus);
+    const mirror = await renderFlatChart(bus);
+
+    await enter(source.u());
+    const before = mirror.paints();
+
+    for (const x of [1, 2, 3]) await moveTo(source.u(), x, S1);
+    expect(alphas(mirror.u())).toEqual([1, 0.1, 0.1]);
+
+    for (const x of [4, 5]) await moveTo(source.u(), x, S2);
+    expect(alphas(mirror.u())).toEqual([0.1, 1, 0.1]);
+    expect(mirror.paints() - before).toBe(2);
+  });
+});
+
 describe("PLUGIN: legend", () => {
   const MockLegend: Component<LegendProps> = (props) => {
     return (

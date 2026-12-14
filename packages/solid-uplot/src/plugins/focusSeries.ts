@@ -1,4 +1,4 @@
-import { createEffect, createRoot, reconcile, snapshot } from "solid-js";
+import { createEffect, createRoot, deep, reconcile } from "solid-js";
 
 import type { UplotPluginFactory } from "../createPluginBus.ts";
 import type { CursorPluginMessage } from "../cursor.ts";
@@ -68,6 +68,10 @@ export type SeriesFocusTarget = SeriesByLabel | SeriesByIndex | SeriesByZeroInde
 /** Identity of a focus target, so `reconcile` can match targets across updates. */
 const focusTargetKey = (target: SeriesFocusTarget) =>
   target.label ?? `index:${target.index ?? `zero:${target.zeroIndex}`}`;
+
+/** Identity of a whole focus state; `""` (nothing focused) is every series at full alpha. */
+const focusTargetsKey = (targets: readonly SeriesFocusTarget[] | undefined) =>
+  targets?.length ? JSON.stringify(targets.map(focusTargetKey)) : "";
 
 /**
  * Message structure for focus series plugin communication via the plugin bus.
@@ -152,41 +156,6 @@ export type FocusSeriesPluginOptions = {
   }) => boolean;
 };
 
-type SeriesFocusRedrawOptions = {
-  readonly unfocusedAlpha?: number;
-  readonly focusedAlpha?: number;
-  readonly rebuildPaths?: boolean;
-  readonly focusTargets?: SeriesFocusTarget[];
-};
-
-const seriesFocusRedraw = (u: uPlot, options: SeriesFocusRedrawOptions = {}) => {
-  const {
-    unfocusedAlpha = DEFAULT_UNFOCUSED_ALPHA,
-    focusedAlpha = DEFAULT_FOCUSED_ALPHA,
-    rebuildPaths = DEFAULT_REBUILD_PATHS,
-    focusTargets,
-  } = options;
-
-  for (let i = 1; i < u.series.length; i++) {
-    const s = u.series[i]!;
-
-    if (!focusTargets?.length) {
-      s.alpha = 1; // restore alpha of all series
-      continue;
-    }
-
-    const target = focusTargets.find((t) => {
-      if ("label" in t) return t.label === s.label;
-      if ("zeroIndex" in t) return t.zeroIndex === i - 1;
-      return "index" in t && t.index === i;
-    });
-
-    s.alpha = target ? focusedAlpha : unfocusedAlpha;
-  }
-
-  u.redraw(rebuildPaths);
-};
-
 /**
  * Creates a focus series plugin that visually highlights series based on cursor proximity.
  *
@@ -236,6 +205,35 @@ export const focusSeries = (
     let dispose: () => void;
     let pointerLeave: () => void;
 
+    // The focus state on this chart's canvas. Like uPlot's own `setFocus`, a chart repaints
+    // only when it changes: an unchanged focus on a mouse move costs no redraw.
+    let appliedKey = "";
+
+    const applyFocus = (u: uPlot, focusTargets: readonly SeriesFocusTarget[] | undefined) => {
+      const key = focusTargetsKey(focusTargets);
+      if (key === appliedKey) return;
+      appliedKey = key;
+
+      for (let i = 1; i < u.series.length; i++) {
+        const s = u.series[i]!;
+
+        if (!focusTargets?.length) {
+          s.alpha = 1; // restore alpha of all series
+          continue;
+        }
+
+        const target = focusTargets.find((t) => {
+          if ("label" in t) return t.label === s.label;
+          if ("zeroIndex" in t) return t.zeroIndex === i - 1;
+          return "index" in t && t.index === i;
+        });
+
+        s.alpha = target ? focusedAlpha : unfocusedAlpha;
+      }
+
+      u.redraw(rebuildPaths);
+    };
+
     return {
       hooks: {
         ready: (u) => {
@@ -256,12 +254,7 @@ export const focusSeries = (
            */
           queueMicrotask(() => {
             if (bus.data.focusSeries) {
-              seriesFocusRedraw(u, {
-                unfocusedAlpha,
-                focusedAlpha,
-                rebuildPaths,
-                focusTargets: bus.data.focusSeries.targets,
-              });
+              applyFocus(u, bus.data.focusSeries.targets);
             }
           });
 
@@ -281,18 +274,15 @@ export const focusSeries = (
 
                 return {
                   shouldRedraw: isNotSourceChart && userRedrawCondition,
-                  focusTargets: focusSeries ? snapshot(focusSeries).targets : undefined,
+                  // `deep` tracks every target: the source chart updates the message in place
+                  // (reconcile), so tracking only the message would miss changed targets.
+                  focusTargets: focusSeries ? deep(focusSeries).targets : undefined,
                 };
               },
               (current) => {
                 if (!current.shouldRedraw) return;
 
-                seriesFocusRedraw(u, {
-                  unfocusedAlpha,
-                  focusedAlpha,
-                  rebuildPaths,
-                  focusTargets: current.focusTargets,
-                });
+                applyFocus(u, current.focusTargets);
               },
             );
 
@@ -329,12 +319,7 @@ export const focusSeries = (
             }
           }
 
-          seriesFocusRedraw(u, {
-            unfocusedAlpha,
-            focusedAlpha,
-            rebuildPaths,
-            focusTargets,
-          });
+          applyFocus(u, focusTargets);
 
           // Merge into the existing message so readers re-run only for what moved.
           bus.setData((s) => {
