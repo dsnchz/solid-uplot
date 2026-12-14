@@ -3,13 +3,11 @@ import { type Component, merge, omit, runWithOwner } from "solid-js";
 import type uPlot from "uplot";
 
 import type { SolidUplotPluginBus, UplotPluginFactory } from "../createPluginBus.ts";
+import { legendContainerStyle, type LegendPlacement } from "../legendStyle.ts";
 import { getSeriesData, type SeriesDatum } from "../utils/getSeriesData.ts";
 import type { FocusSeriesPluginMessageBus } from "./focusSeries.ts";
 
-/**
- * Simple legend placement options - only top corners to avoid axis conflicts
- */
-export type LegendPlacement = "top-left" | "top-right";
+export type { LegendPlacement };
 
 /**
  * Props passed to the custom legend SolidJS component.
@@ -106,23 +104,13 @@ export const legend = (
 
             const containerProps = omit(_options, "placement", "pxOffset");
 
-            const containerStyle = () => {
-              const offset = _options.pxOffset;
-
-              return {
-                position: "absolute" as const,
-                [_options.placement === "top-left" ? "left" : "right"]: `${offset}px`,
-                top: `${offset}px`,
-                // Percentages resolve against u.over (the legend's positioned parent), whose size
-                // uPlot sets on every resize: the limits follow the plot without measuring it.
-                "max-width": `calc(100% - ${offset * 2}px)`,
-                "max-height": `calc(100% - ${offset * 2}px)`,
-                "z-index": containerProps.zIndex,
-                "pointer-events": "none" as const,
-                overflow: "auto" as const,
-                ...containerProps.style,
-              };
-            };
+            const containerStyle = () =>
+              legendContainerStyle(
+                _options.placement,
+                _options.pxOffset,
+                containerProps.zIndex,
+                containerProps.style,
+              );
 
             return (
               <div

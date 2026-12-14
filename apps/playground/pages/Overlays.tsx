@@ -1,4 +1,13 @@
-import { Band, HLine, Marker, Overlay, SolidUplot, useUplot, VLine } from "@dschz/solid-uplot";
+import {
+  Band,
+  HLine,
+  Legend,
+  Marker,
+  Overlay,
+  SolidUplot,
+  useUplot,
+  VLine,
+} from "@dschz/solid-uplot";
 import { type Component, createSignal, For, Show } from "solid-js";
 import type uPlot from "uplot";
 
@@ -31,8 +40,8 @@ const timeLabel = (t: number | null) =>
   t == null ? "" : new Date(t * 1000).toISOString().slice(11, 16) + " UTC";
 
 /**
- * A self-contained legend: dropped into an <Overlay> as a plain child, it reads the chart (series,
- * data, the cursor on the bus) through useUplot() instead of receiving props.
+ * Legend content: a plain component inside <Legend>, reading the chart (data, the cursor on the
+ * bus) through useUplot() instead of receiving props.
  */
 const LiveLegend: Component = () => {
   const { u, data, bus } = useUplot();
@@ -44,7 +53,7 @@ const LiveLegend: Component = () => {
   };
 
   return (
-    <div class="absolute top-2 left-2 rounded border border-gray-200 bg-white/90 px-2 py-1 text-xs shadow-sm">
+    <div class="rounded border border-gray-200 bg-white/90 px-2 py-1 text-xs shadow-sm">
       <span class="mr-1 inline-block h-2 w-2 rounded-full bg-blue-600" />
       p95 latency: <strong>{value()}</strong>
     </div>
@@ -63,9 +72,9 @@ export const OverlaysPage: Component = () => {
         Plain Solid components placed by data value: <code>&lt;HLine&gt;</code>,{" "}
         <code>&lt;VLine&gt;</code>, <code>&lt;Band&gt;</code>, <code>&lt;Marker&gt;</code>, and{" "}
         <code>&lt;Overlay&gt;</code> for anything else, either as a function of positions or with
-        plain components inside (the live legend, top left). Drag across the chart to zoom, move the
-        threshold slider, click a deploy: everything stays on its data point with no uPlot hook
-        code.
+        plain components inside; <code>&lt;Legend&gt;</code> for the live legend (top left). Drag
+        across the chart to zoom, move the threshold slider, click a deploy: everything stays on its
+        data point with no uPlot hook code.
       </p>
 
       <div class="mb-4 flex flex-wrap items-center gap-6">
@@ -118,10 +127,10 @@ export const OverlaysPage: Component = () => {
             </span>
           </Marker>
 
-          {/* A plain child: a self-contained component that reads the chart itself */}
-          <Overlay>
+          {/* A legend child: placed in a corner of the plotting area, content is yours */}
+          <Legend>
             <LiveLegend />
-          </Overlay>
+          </Legend>
 
           {/* Anything else: a readout of the visible time range, from pos.scale() */}
           <Overlay>

@@ -23,6 +23,7 @@ export {
 } from "./createPluginBus.ts";
 export type { CursorPluginMessage, CursorPluginMessageBus } from "./cursor.ts";
 export type { OnCursorMoveParams } from "./eventPlugins.ts";
+export { Legend, type LegendComponentProps } from "./Legend.tsx";
 export {
   type ChildrenPlacement,
   type OnCreateMeta,
