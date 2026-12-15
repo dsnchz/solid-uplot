@@ -1,6 +1,7 @@
 import { createRouter } from "@solidjs/router";
 import type { Component } from "solid-js";
 
+import { AsyncDataPage } from "./pages/AsyncData";
 import { ChildrenPlacementPlayground } from "./pages/ChildrenPlacement";
 import { DashboardLayoutPage } from "./pages/DashboardLayout";
 import { ErrorPage } from "./pages/Error";
@@ -25,6 +26,7 @@ const Router = createRouter({
     { path: "/streaming", component: Streaming },
     { path: "/multi-plot", component: MultiPlotPage },
     { path: "/overlays", component: OverlaysPage },
+    { path: "/async-data", component: AsyncDataPage },
     { path: "/children-placement", component: ChildrenPlacementPlayground },
     { path: "/resize", component: Resize },
     { path: "/dashboard-layout", component: DashboardLayoutPage },

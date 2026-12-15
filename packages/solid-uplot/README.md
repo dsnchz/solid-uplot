@@ -89,15 +89,18 @@ import {
   VLine,
   Band,
   Marker,
+  LoadingOverlay,
   createPluginBus,
 } from "@dschz/solid-uplot";
 import type {
   BandProps,
+  ChartStatus,
   ChildrenPlacement,
   CursorPluginMessage,
   CursorPluginMessageBus,
   HLineProps,
   LegendComponentProps,
+  LoadingOverlayProps,
   MarkerProps,
   OnCreateMeta,
   OnCursorMoveParams,
@@ -232,19 +235,20 @@ Tooltips, legends and annotations are JSX children of `<SolidUplot>`. They read 
 ### `useUplot()`
 
 ```tsx
-const { u, data, pos, bus } = useUplot();
+const { u, data, pos, bus, status } = useUplot();
 ```
 
-| Property | What it is                                                                                                                                                 | Reactive?                                                                                                                                                                                                                 |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `u()`    | The current uPlot instance                                                                                                                                 | The accessor changes when the chart is created or recreated. The instance itself is **not** reactive: uPlot mutates it internally, so reading `u().data` or `u().scales` in a computation does not re-run it on a change. |
-| `data()` | The chart's data (`u().data`)                                                                                                                              | Re-runs on every uPlot `setData`, including in-place updates that pass the same arrays. Not on cursor moves.                                                                                                              |
-| `pos`    | Data-to-pixel positions: `pos.x(value)`, `pos.y(value, scaleKey?)`, `pos.width`, `pos.height`, `pos.scale(key)` (CSS pixels relative to the plotting area) | Re-run on zoom and resize. Not on cursor moves.                                                                                                                                                                           |
-| `bus`    | The plugin bus: cursor state, focus, your plugins' messages                                                                                                | A reactive store, updated field by field.                                                                                                                                                                                 |
+| Property   | What it is                                                                                                                                                 | Reactive?                                                                                                                                                                                                                 |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `u()`      | The current uPlot instance                                                                                                                                 | The accessor changes when the chart is created or recreated. The instance itself is **not** reactive: uPlot mutates it internally, so reading `u().data` or `u().scales` in a computation does not re-run it on a change. |
+| `data()`   | The chart's data (`u().data`)                                                                                                                              | Re-runs on every uPlot `setData`, including in-place updates that pass the same arrays. Not on cursor moves.                                                                                                              |
+| `pos`      | Data-to-pixel positions: `pos.x(value)`, `pos.y(value, scaleKey?)`, `pos.width`, `pos.height`, `pos.scale(key)` (CSS pixels relative to the plotting area) | Re-run on zoom and resize. Not on cursor moves.                                                                                                                                                                           |
+| `bus`      | The plugin bus: cursor state, focus, your plugins' messages                                                                                                | A reactive store, updated field by field.                                                                                                                                                                                 |
+| `status()` | Where the chart's async inputs stand: `"loading"`, `"updating"` or `"ready"` (see [Loading overlay](#loading-overlay))                                     | Re-runs when that changes. Never waits.                                                                                                                                                                                   |
 
 Destructure once: every property stays correct for the component's lifetime, including when the chart is recreated. `useUplot()` works anywhere inside `<SolidUplot>` and throws outside it.
 
-**Before the chart exists.** uPlot is created after the first render, in the browser. Reads of `u()`, `data()` and `pos` wait for it, the Solid 2 way: the nearest `<Loading>` shows its fallback meanwhile. `bus` never waits.
+**Before the chart exists.** uPlot is created after the first render, in the browser. Reads of `u()`, `data()` and `pos` wait for it, the Solid 2 way: the nearest `<Loading>` shows its fallback meanwhile. `bus` and `status()` never wait.
 
 ```tsx
 import { Loading } from "solid-js";
@@ -469,11 +473,66 @@ const data = createMemo(() => fetchSeries(range())); // returns a Promise
 ```
 
 - The chart is created right away and draws the data when it lands.
-- A refetch keeps the previous data on screen until the new data arrives; use `isPending(() => data())` for your own "updating" indicator.
-- Async chart options (`series`, `axes`, `scales`, ...) delay chart creation until they have all loaded; async `width` / `height` use their defaults until they load.
-- The chart never suspends a surrounding `<Loading>`. Want a placeholder before the first data? Read the value under your own boundary: `<Loading fallback={<Spinner />}><Show when={data()}>{(d) => <SolidUplot data={d()} />}</Show></Loading>`.
+- A refetch keeps the previous data on screen until the new data arrives. [`<LoadingOverlay>`](#loading-overlay) shows the wait on the chart.
+- Async chart options (`series`, `axes`, `scales`, ...) delay chart creation until they have all loaded; async `width` / `height` use their defaults (and reserve that size) until they load.
+- A refetch of the options builds a new chart only when they changed. Options re-derived from a refetched response (`series={toSeries(res())}`) compare by content, functions by reference, so an unchanged result keeps the chart and its zoom.
+- The chart never suspends a surrounding `<Loading>`. To replace the whole chart with a placeholder until the first data instead, read the value under your own boundary: `<Loading fallback={<Spinner />}><Show when={data()}>{(d) => <SolidUplot data={d()} />}</Show></Loading>`.
 - Don't gate the chart on `isPending` (`<Show when={!isPending(() => data())}>`): that unmounts it on every refetch and builds a new chart when the data lands. Show an "updating" indicator next to the chart instead.
 - A rejected async prop (first load or refetch) throws to the nearest `<Errored>`, which replaces the chart with its fallback; `reset()` retries the failed source and brings the chart back with the new data. With no `<Errored>` boundary, Solid halts the app, as it does for any unhandled error, so wrap charts that take async props in one: `<Errored fallback={(err, reset) => <button onClick={reset}>Retry</button>}><SolidUplot data={data()} /></Errored>`.
+
+### Loading overlay
+
+`<LoadingOverlay>` covers the chart while its async inputs are pending. It follows the chart's own props, so there is nothing to pass to it:
+
+```tsx
+import { createMemo } from "solid-js";
+import { LoadingOverlay, SolidUplot } from "@dschz/solid-uplot";
+
+const data = createMemo(() => fetchSeries(range()));
+
+<SolidUplot series={series} data={data()}>
+  <LoadingOverlay updating={<UpdatingBadge />} delay={200}>
+    <Spinner />
+  </LoadingOverlay>
+</SolidUplot>;
+```
+
+- **What it watches:** `data`, `width` / `height` and the options (`series`, `axes`, ...), together. On the first load it shows its children; during a refetch it shows `updating` (or the children, when `updating` is omitted; `updating={null}` shows nothing). The chart keeps showing the previous values meanwhile.
+- **Where:** over the plotting area once the chart exists, so the axes stay visible. While options are still loading there is no chart yet, and it covers the chart's reserved box.
+- **`delay`** (ms, default `0`): a wait shorter than this shows nothing, so a fast fetch doesn't flash. The clock starts when something becomes pending and stops when everything has landed; a second input becoming pending meanwhile doesn't restart it. 150–200 ms suits polling dashboards.
+- **Cost:** it renders only while something is pending. A chart whose props are plain values never shows it and starts no timer.
+- Content is centred by default; `class` and `style` restyle the box (`pointer-events: auto` to block the chart while it shows). It renders in the browser only.
+- Its content can read the chart with `useUplot()`. `status()` and `bus` are always available; `u()`, `data()` and `pos` wait while options load (inside the overlay, without holding back other children).
+- Streams (a memo returning an async iterable) show it until their first value only: waiting for the next item is not a refetch.
+
+For anything else, read the same state yourself: `useUplot().status()` is `"loading"` (an input has no first value yet), `"updating"` (one is being refetched) or `"ready"`.
+
+```tsx
+const Title = () => {
+  const { status } = useUplot();
+  return <h2 class={status() === "updating" ? "dim" : undefined}>p95 latency</h2>;
+};
+```
+
+`<LoadingOverlay>` is shorthand for a pattern you can also write by hand, for full control over each phase:
+
+```tsx
+<SolidUplot series={series} data={data()}>
+  <Loading
+    fallback={
+      <Overlay>
+        <Spinner />
+      </Overlay>
+    }
+  >
+    <Show when={isPending(data)}>
+      <Overlay>
+        <UpdatingBadge />
+      </Overlay>
+    </Show>
+  </Loading>
+</SolidUplot>
+```
 
 ## 📏 Responsive Sizing
 
@@ -815,7 +874,11 @@ type UplotContext<T> = {
   data: Accessor<uPlot.AlignedData>; // reactive on every setData
   pos: UplotPositions; // reactive on zoom and resize
   bus: SolidUplotPluginBus<T>; // never waits; follows the pluginBus prop
+  status: Accessor<ChartStatus>; // never waits
 };
+
+// Where the chart's async inputs (data, width/height, options) stand
+type ChartStatus = "loading" | "updating" | "ready";
 
 type UplotPositions = {
   x: (value: number) => number; // CSS px from the plotting area's left edge
@@ -877,6 +940,14 @@ type LegendComponentProps = {
   style?: JSX.CSSProperties;
   zIndex?: number; // default: 10
   children: JSX.Element;
+};
+
+type LoadingOverlayProps = {
+  updating?: JSX.Element; // shown during refetches; default: children; null shows nothing
+  delay?: number; // ms a wait must last before anything shows, default: 0
+  class?: string;
+  style?: JSX.CSSProperties;
+  children?: JSX.Element; // shown on the first load (and refetches, without `updating`)
 };
 
 type TooltipComponentProps = {

@@ -32,12 +32,13 @@ const App = () => (
 ## Entry points
 
 - `@dschz/solid-uplot`: `SolidUplot`, `createPluginBus`, `useUplot`, and the chart UI components
-  `Tooltip`, `Legend`, `Overlay`, `HLine`, `VLine`, `Band`, `Marker`; types `SolidUplotProps`,
+  `Tooltip`, `Legend`, `Overlay`, `HLine`, `VLine`, `Band`, `Marker`, `LoadingOverlay`; types
+  `SolidUplotProps`,
   `SolidUplotOptions`, `SolidUplotPlugin`, `ChildrenPlacement`, `OnCreateMeta`,
   `OnCursorMoveParams`, `SolidUplotPluginBus`, `UplotPluginFactory`, `UplotPluginFactoryContext`,
   `CursorPluginMessage`, `CursorPluginMessageBus`, `UplotContext`, `UplotPositions`,
   `OverlayProps`, `HLineProps`, `VLineProps`, `BandProps`, `MarkerProps`, `LegendComponentProps`,
-  `TooltipComponentProps`.
+  `TooltipComponentProps`, `LoadingOverlayProps`, `ChartStatus`.
 - `@dschz/solid-uplot/plugins`: `focusSeries`, and the deprecated `tooltip` and `legend` (use
   `<Tooltip>` / `<Legend>`); types `FocusSeriesPluginMessage(Bus)`, `FocusSeriesPluginOptions`,
   `SeriesFocusTarget`, `TooltipCursorPlacement`, `LegendPlacement`, and the deprecated
@@ -100,10 +101,13 @@ const data = createMemo(() => fetchSeries(range())); // returns a Promise
   A refetch (e.g. `range()` changed) keeps the previous data on screen until the new data
   arrives; `isPending(() => data())` is true meanwhile, for your own "updating" indicator.
 - Chart options (`series`, `axes`, `scales`, ...): the chart is not created until every option
-  has loaded, then created once. A later refetch recreates it when the new value lands.
-- `width` / `height`: the defaults are used until they load.
-- The chart never suspends a surrounding `<Loading>`. To show a placeholder until the first data
-  lands, read the value yourself under a boundary:
+  has loaded, then created once. A later refetch recreates it when the new value lands and
+  differs: options compare by content (arrays, plain objects), functions and other objects by
+  reference, so `series={toSeries(res())}` re-derived unchanged on a data refetch keeps the chart.
+- `width` / `height`: the defaults are used (and reserved) until they load.
+- Show the wait on the chart with `<LoadingOverlay>` (below). It keeps the chart mounted. To
+  replace the whole chart with a placeholder until the first data instead, read the value under
+  your own boundary:
   `<Loading fallback={<Spinner />}><Show when={data()}>{(d) => <SolidUplot data={d()} ... />}</Show></Loading>`.
 - Don't gate the chart on `isPending` (`<Show when={!isPending(() => data())}>`): that unmounts
   it on every refetch and builds a new chart when the data lands. Render the "updating" indicator
@@ -114,6 +118,18 @@ const data = createMemo(() => fetchSeries(range())); // returns a Promise
   wrap charts that take async props in `<Errored>`.
 - Presentational props rendered as JSX (`class`, `style`, `children`) follow normal Solid rules:
   a pending value there suspends to the nearest `<Loading>`.
+- `<LoadingOverlay updating? delay? class? style?>children</LoadingOverlay>` (inside the chart):
+  watches the chart's own async inputs (`data`, `width`/`height`, options) together; nothing to
+  pass. First load: shows `children`. Refetch: shows `updating` (default: `children`;
+  `updating={null}`: nothing) while the previous values stay drawn. Over the plotting area once
+  the chart exists (axes visible); over the reserved box while options load (no chart yet).
+  `delay` (ms, default 0): a shorter wait shows nothing; the clock runs from leaving "ready" to
+  returning to it and is not restarted by a second pending input. Renders only while pending;
+  with plain props it renders nothing and starts no timer. Browser only. Content may call
+  `useUplot()`; `u()`/`data()`/`pos` wait inside it while options load. Streams (async
+  iterables) are not "updating" between items.
+- `useUplot().status()`: `"loading"` (an input has no first value) | `"updating"` (a refetch is
+  in flight) | `"ready"`. Never waits. `<LoadingOverlay>` is built on it.
 
 ## Chart UI components
 
@@ -132,7 +148,7 @@ const Value = (props: { idx: number }) => {
 </SolidUplot>;
 ```
 
-- `useUplot()` (inside `<SolidUplot>` only; throws elsewhere) returns `{ u, data, pos, bus }`,
+- `useUplot()` (inside `<SolidUplot>` only; throws elsewhere) returns `{ u, data, pos, bus, status }`,
   safe to destructure once:
   - `u()`: the current uPlot instance; the accessor changes on (re)creation. The instance is NOT
     reactive: `u().data` / `u().scales` reads never re-run a computation.
@@ -140,6 +156,7 @@ const Value = (props: { idx: number }) => {
   - `pos.x(v)`, `pos.y(v, scaleKey = "y")`, `pos.width`, `pos.height`, `pos.scale(key)`: CSS px
     relative to the plotting area; re-run on zoom/resize, never on cursor moves.
   - `bus`: the plugin bus (cursor state, focus). Never waits; follows a `pluginBus` change.
+  - `status()`: where the async inputs stand (see Async props). Never waits.
 - Reads of `u()`, `data()`, `pos` WAIT until uPlot exists (Solid 2 async: the nearest
   `<Loading>` shows its fallback). `<SolidUplot>` wraps its children in `<Loading>`; a child that
   reads the chart without its own `<Loading>` holds back its siblings until the chart exists.
