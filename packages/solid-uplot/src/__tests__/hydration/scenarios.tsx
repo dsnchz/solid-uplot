@@ -117,7 +117,7 @@ export const scenarios: readonly (() => Scenario)[] = [
     // Never lands on the server; the client lands it after hydration (afterHydrate).
     const data = Promise.withResolvers<uPlot.AlignedData>();
     return {
-      name: "a loading overlay while the data loads",
+      name: "a loading overlay (with error handling) while the data loads",
       charts,
       childText: "Throughput",
       clientOnlyText: ["loading data"],
@@ -135,7 +135,7 @@ export const scenarios: readonly (() => Scenario)[] = [
             onCreate={(u) => charts.push(u)}
           >
             <h2>Throughput</h2>
-            <LoadingOverlay>
+            <LoadingOverlay error={() => <span>failed</span>}>
               <span>loading data</span>
             </LoadingOverlay>
           </SolidUplot>

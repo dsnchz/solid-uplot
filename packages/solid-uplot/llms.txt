@@ -137,9 +137,7 @@ const data = createMemo(() => fetchSeries(range())); // returns a Promise
   plot / reserved box after a failed first load) and the error shows over it at once (no
   delay). `retry()` re-runs the failed inputs (shown as loading/updating meanwhile); an input
   change also clears it. The error content takes the pointer; the chart stays hoverable.
-  Without `error`, rejections go to `<Errored>` (1.0 behavior). With it, Solid dev diagnostics
-  report EFFECT_RELAY_TEAR for the chart's input copies (deliberate: only an effect catches every
-  rejection).
+  Without `error`, rejections go to `<Errored>` (1.0 behavior).
 - `useUplot().status()`: `"loading"` (an input has no first value) | `"updating"` (a refetch is
   in flight) | `"error"` (handled by a `<LoadingOverlay error>`) | `"ready"`. Never waits.
   `<LoadingOverlay>` is built on it.

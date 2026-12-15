@@ -2,12 +2,14 @@ import "uplot/dist/uPlot.min.css";
 
 import type { JSX } from "@solidjs/web";
 import {
+  type Accessor,
   affects,
   createEffect,
   createMemo,
   createSignal,
   createUniqueId,
   DEV,
+  Errored,
   getOwner,
   isHydrating,
   isPending,
@@ -18,6 +20,7 @@ import {
   onSettled,
   type ParentProps,
   refresh,
+  runWithOwner,
   untrack,
 } from "solid-js";
 import uPlot from "uplot";
@@ -225,8 +228,6 @@ const sameConfig = (a: ChartConfig, b: ChartConfig) =>
   a.onCursorMove === b.onCursorMove &&
   a.autoResize === b.autoResize;
 
-const skip = (): void => {};
-
 /**
  * Reads a guard outside tracking, from an effect's apply phase: imperative code, not a
  * computation. A rejected guard throws on read; its last good value stands in.
@@ -266,6 +267,14 @@ const readXWindow = (
   if (scale?.min == null || scale.max == null) return undefined;
   return { key, min: scale.min, max: scale.max, scaleOptions, data };
 };
+
+const ignore = (): void => {};
+
+/** What an input reads as, while errors are handled, when its source was rejected. */
+const FAILED: unique symbol = Symbol("failed");
+type Failed = { readonly [FAILED]: true; readonly error: Accessor<unknown> };
+const isFailed = (value: unknown): value is Failed =>
+  typeof value === "object" && value !== null && FAILED in value;
 
 /** One input's state, ranked: a chart's status is its inputs' highest. */
 const STATUS_RANK: Record<ChartStatus, number> = { ready: 0, updating: 1, loading: 2, error: 3 };
@@ -399,65 +408,77 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
    *
    * Unhandled (no `<LoadingOverlay error>`): straight from the guard, as before.
    *
-   * Handled: from a copy an effect keeps (last good value, error). A rejection makes every
-   * computation that reads the guard throw, and a computation can't reliably catch it (a source
-   * that fails after succeeding marks it errored without re-running it); an effect's error arm
-   * sees every one. So while errors are handled, markup and status() read the copy, which never
-   * throws, and follow the guard one flush late. Charts without the overlay don't pay that.
+   * Handled: through an error boundary around the guard, the primitive `<Errored>` is built on
+   * (reached through `<Errored>` itself, called as the function a component is, so it runs on
+   * solid-js's own runtime). A rejection reads as a FAILED value instead of throwing, and the
+   * boundary recovers on its own when the input changes. A `catch` inside a computation can't do
+   * this: a source that fails after succeeding marks the reader errored without re-running it.
+   * `lastGood` keeps the value from before the failure, so the chart and markup keep it.
    */
   const settle = <V extends object>(guard: () => V | typeof ABSENT, name: string) => {
-    const [settled, setSettled] = createSignal<{ readonly value: V | typeof ABSENT }>(
-      { value: untrack(guard) },
-      { name: `SolidUplot.${name}.settled` },
-    );
-    const [error, setError] = createSignal<{ readonly reason: unknown } | undefined>(undefined, {
-      name: `SolidUplot.${name}.error`,
-    });
-    createEffect(
-      () => (handled() ? { value: guard() } : undefined),
-      {
-        effect: (next) => {
-          if (!next) return;
-          setSettled(next);
-          if (untrack(error)) setError(undefined);
-        },
-        error: (reason) => {
-          routeError(reason);
-          setError({ reason });
-        },
-      },
-      { name: `SolidUplot.${name}.settle` },
-    );
-    const value = () => (handled() ? settled().value : guard());
+    // Created on first use (see `arm`): only charts that handle errors pay for them, and never on
+    // the server or during hydration, where <Errored> renders instead of returning a value.
+    let armed:
+      | {
+          /** The guard through the boundary: its value, or FAILED. */
+          readonly caught: Accessor<V | typeof ABSENT | Failed>;
+          /** The value from before a failure, kept while it lasts. */
+          readonly lastGood: Accessor<V | typeof ABSENT>;
+        }
+      | undefined;
+    const arm = () => {
+      if (armed) return;
+      runWithOwner(owner, () => {
+        const boundary = Errored({
+          get children() {
+            return guard() as unknown as JSX.Element;
+          },
+          fallback: ((error: Accessor<unknown>) =>
+            ({ [FAILED]: true, error }) satisfies Failed) as unknown as JSX.Element,
+        }) as unknown as Accessor<V | typeof ABSENT | Failed>;
+        const kept = createMemo<V | typeof ABSENT>(
+          (previous) => {
+            const current = boundary();
+            return isFailed(current) ? (previous ?? ABSENT) : current;
+          },
+          { name: `SolidUplot.${name}.lastGood` },
+        );
+        armed = { caught: boundary, lastGood: kept };
+      });
+    };
+    const failure = (): Failed | undefined => {
+      const current = armed?.caught();
+      return isFailed(current) ? current : undefined;
+    };
+    const value = () => (handled() && armed ? armed.lastGood() : guard());
     const state = (): ChartStatus => {
-      // latest(), not a plain read, unhandled: a memo that reads a refetching guard and
-      // isPending() becomes one more reader the refetch's frame waits on, which holds back the
-      // user's own isPending() UI under their <Loading> (the hand-written overlay test).
-      const absent = (handled() ? settled().value : latest(guard)) === ABSENT;
+      // latest(), not a plain read: a memo that reads a refetching input and isPending() becomes
+      // one more reader the refetch's frame waits on, which holds back the user's own isPending()
+      // UI under their <Loading> (the hand-written overlay test).
+      const absent = (handled() && armed ? latest(armed.lastGood) : latest(guard)) === ABSENT;
       // Inline, never through a memo of its own: a memo derived from isPending is part of the
       // held update, so its `true` would land only with the refetch (as `false`). It doesn't
-      // throw for a rejected guard.
+      // throw for a rejected guard, and sees a refetch after a failure.
       if (isPending(guard)) return absent ? "loading" : "updating";
-      if (error()) return "error";
+      if (handled() && failure()) return "error";
       return absent ? "loading" : "ready";
     };
-    // refresh() re-runs the failed source upstream of the guard (the user's memo). On its own it is
-    // a quiet re-ask; affects() makes it read as pending until it lands, so the error gives way to
-    // "loading" / "updating" meanwhile.
+    // refresh() re-runs the failed source upstream of the guard (the user's memo), shared by every
+    // input that reads it: one request, where each boundary's reset() would send its own. On its
+    // own it is a quiet re-ask; affects() makes it read as pending until it lands, so the error
+    // gives way to "loading" / "updating" meanwhile. The boundary recovers when the guard has a
+    // value again.
     const retry = () => {
-      if (!untrack(error)) return;
+      if (!untrack(failure)) return;
       affects(guard);
       // The guards are memos (refreshable); typed as plain accessors here.
-      void refresh(guard as unknown as Parameters<typeof refresh>[0]).catch(skip);
+      void refresh(guard as unknown as Parameters<typeof refresh>[0]).catch(ignore);
     };
-    // Brings the copy up to date. Called as errors become handled, in the same batch, so the switch
-    // from guard to copy never shows a stale copy (for options, that would rebuild the chart).
-    const sync = () => setSettled({ value: peek(guard, () => untrack(settled).value) });
     return {
+      arm,
       value,
-      sync,
-      error: () => error()?.reason,
-      failed: () => error() !== undefined,
+      error: () => failure()?.error(),
+      failed: () => handled() && failure() !== undefined,
       state,
       retry,
     };
@@ -547,12 +568,21 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
     container: () => container as HTMLDivElement | undefined,
     mounted: ready,
     optionsLoading: () => inputs.config.value() === ABSENT,
-    // Called from onSettled (components may not write signals while they render); the release
-    // is deferred, since teardown may not write either.
+    // Called from onSettled (components may not write signals while they render). Deferred a
+    // microtask, past a hydration pass (as chart creation is): the error boundaries are created
+    // there, then errors count as handled. The release is deferred too: teardown may not write.
     handleErrors: () => {
-      for (const input of allInputs) input.sync();
-      setErrorHandlers((n) => n + 1);
-      return () => queueMicrotask(() => setErrorHandlers((n) => n - 1));
+      let state: "pending" | "active" | "released" = "pending";
+      queueMicrotask(() => {
+        if (state === "released") return;
+        for (const input of allInputs) input.arm();
+        state = "active";
+        setErrorHandlers((n) => n + 1);
+      });
+      return () => {
+        if (state === "active") queueMicrotask(() => setErrorHandlers((n) => n - 1));
+        state = "released";
+      };
     },
     error: () => allInputs.find((input) => input.failed())?.error(),
     retry: () => {
