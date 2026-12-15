@@ -9,6 +9,8 @@ import {
   DEV,
   getOwner,
   isHydrating,
+  isPending,
+  latest,
   Loading,
   merge,
   omit,
@@ -20,6 +22,8 @@ import uPlot from "uplot";
 
 import {
   ChartContext,
+  ChartInternalsContext,
+  type ChartStatus,
   createChartPositions,
   createChartSignalsPlugin,
   type UplotContext,
@@ -360,7 +364,39 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
         ...args,
       )) as SolidUplotPluginBus<T>["setData"],
   };
-  const context: UplotContext = { u: uplot, data, pos, bus: bus as SolidUplotPluginBus };
+  // Where the async inputs stand: a guard reads ABSENT until its first value, and is pending
+  // while a refetch is in flight (it holds the previous value meanwhile).
+  //
+  // The ABSENT check reads through latest(): a plain read of a guard whose source is refetching
+  // makes this memo one more reader the refetch's frame waits on, which holds back the user's
+  // own isPending() UI under their <Loading> (the hand-written loading overlay test).
+  const status = createMemo<ChartStatus>(
+    () => {
+      const inputs = latest(() => [config(), size(), update()]);
+      if (inputs.includes(ABSENT)) return "loading";
+      return isPending(() => {
+        config();
+        size();
+        update();
+      })
+        ? "updating"
+        : "ready";
+    },
+    { name: "SolidUplot.status" },
+  );
+  const context: UplotContext = {
+    u: uplot,
+    data,
+    pos,
+    bus: bus as SolidUplotPluginBus,
+    status,
+  };
+  const internals = {
+    instance: () => chart()?.u,
+    container: () => container as HTMLDivElement | undefined,
+    mounted: ready,
+    optionsLoading: () => config() === ABSENT,
+  };
 
   // What the live chart last received. The update effects skip values it already has —
   // notably the data and size it was just created with, which would otherwise redraw it.
@@ -538,48 +574,52 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
   // mounts. Minimums, not sizes: uPlot's own title and legend add to the root's height.
   const reservedSize = () => {
     const current = size();
-    if (current === ABSENT) return undefined;
-    return { "min-width": `${current.width}px`, "min-height": `${current.height}px` };
+    // Async width/height still loading: the chart is drawn at the defaults meanwhile.
+    const { width, height } =
+      current === ABSENT ? { width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT } : current;
+    return { "min-width": `${width}px`, "min-height": `${height}px` };
   };
 
   return (
     <ChartContext value={context}>
-      <div
-        id={`${_props.id}-root`}
-        ref={_props.ref}
-        class={["solid-uplot", _props.class]}
-        style={{
-          display: "flex",
-          "flex-direction": _props.childrenPlacement === "top" ? "column" : "column-reverse",
-          // When autoResize is enabled, fill the parent container
-          ...(autoResize() && {
-            width: "100%",
-            height: "100%",
-            "min-width": "0",
-          }),
-          ..._props.style,
-        }}
-      >
-        {/* The safety net for children reading the chart before it exists: without it their wait
+      <ChartInternalsContext value={internals}>
+        <div
+          id={`${_props.id}-root`}
+          ref={_props.ref}
+          class={["solid-uplot", _props.class]}
+          style={{
+            display: "flex",
+            "flex-direction": _props.childrenPlacement === "top" ? "column" : "column-reverse",
+            // When autoResize is enabled, fill the parent container
+            ...(autoResize() && {
+              width: "100%",
+              height: "100%",
+              "min-width": "0",
+            }),
+            ..._props.style,
+          }}
+        >
+          {/* The safety net for children reading the chart before it exists: without it their wait
             would reach a <Loading> above this component, whose fallback would replace the
             chart's own container, so the chart could never be created. */}
-        <Loading>{_props.children}</Loading>
-        <div
-          ref={(el) => (container = el)}
-          class="solid-uplot-chart"
-          style={{
-            position: "relative",
-            // When autoResize is enabled, use flex to fill remaining space.
-            // flex-basis: 0 prevents content from dictating size (fixes infinite height bug).
-            // min-width/min-height: 0 allow the chart to shrink freely within
-            // the flex container. The parent must provide dimensions — if it
-            // doesn't, the chart collapses to 0px (with a dev-mode warning).
-            ...(autoResize()
-              ? { flex: "1 1 0", "min-height": "0", "min-width": "0" }
-              : reservedSize()),
-          }}
-        />
-      </div>
+          <Loading>{_props.children}</Loading>
+          <div
+            ref={(el) => (container = el)}
+            class="solid-uplot-chart"
+            style={{
+              position: "relative",
+              // When autoResize is enabled, use flex to fill remaining space.
+              // flex-basis: 0 prevents content from dictating size (fixes infinite height bug).
+              // min-width/min-height: 0 allow the chart to shrink freely within
+              // the flex container. The parent must provide dimensions — if it
+              // doesn't, the chart collapses to 0px (with a dev-mode warning).
+              ...(autoResize()
+                ? { flex: "1 1 0", "min-height": "0", "min-width": "0" }
+                : reservedSize()),
+            }}
+          />
+        </div>
+      </ChartInternalsContext>
     </ChartContext>
   );
 };

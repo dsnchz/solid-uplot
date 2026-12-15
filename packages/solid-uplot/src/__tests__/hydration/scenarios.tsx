@@ -1,8 +1,9 @@
-import { type Component, Loading } from "solid-js";
+import { type Component, createMemo, Loading } from "solid-js";
 import type uPlot from "uplot";
 
 import { Overlay, useUplot } from "../../chart.tsx";
 import { createPluginBus } from "../../createPluginBus.ts";
+import { LoadingOverlay } from "../../LoadingOverlay.tsx";
 import { focusSeries } from "../../plugins/focusSeries.ts";
 import { legend } from "../../plugins/legend.tsx";
 import { tooltip } from "../../plugins/tooltip.tsx";
@@ -26,6 +27,8 @@ export type Scenario = {
    * the server's markup. Rendered under `[data-client-only]` (or inside the chart).
    */
   readonly clientOnlyText?: readonly string[];
+  /** Runs on the client after the client-only text has appeared (e.g. lands pending data). */
+  readonly afterHydrate?: () => void;
 };
 
 /** A child that reads the chart: on the server, and until the chart exists, it waits. */
@@ -107,6 +110,37 @@ export const scenarios: readonly (() => Scenario)[] = [
           </Loading>
         </SolidUplot>
       ),
+    };
+  },
+  () => {
+    const charts: uPlot[] = [];
+    // Never lands on the server; the client lands it after hydration (afterHydrate).
+    const data = Promise.withResolvers<uPlot.AlignedData>();
+    return {
+      name: "a loading overlay while the data loads",
+      charts,
+      childText: "Throughput",
+      clientOnlyText: ["loading data"],
+      afterHydrate: () => data.resolve(DATA),
+      App: () => {
+        const value = createMemo(() => data.promise);
+        return (
+          <SolidUplot
+            id="throughput"
+            width={400}
+            height={200}
+            data={value()}
+            series={SERIES}
+            plugins={[tooltip(() => <span>tip</span>)]}
+            onCreate={(u) => charts.push(u)}
+          >
+            <h2>Throughput</h2>
+            <LoadingOverlay>
+              <span>loading data</span>
+            </LoadingOverlay>
+          </SolidUplot>
+        );
+      },
     };
   },
 ];

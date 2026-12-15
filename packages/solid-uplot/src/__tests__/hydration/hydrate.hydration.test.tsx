@@ -100,6 +100,8 @@ describe("hydration lane: client hydrate", () => {
         for (const clientOnly of scenario.clientOnlyText ?? []) {
           await waitFor(() => expect(wrapper.textContent).toContain(clientOnly));
         }
+        scenario.afterHydrate?.();
+        await waitFor(() => expect(u.data[0]?.length).toBeGreaterThan(0));
 
         // (4) live
         u.setCursor({ left: 10, top: 10 });
