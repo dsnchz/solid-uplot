@@ -1,12 +1,6 @@
-import { createPluginBus, SolidUplot } from "@dschz/solid-uplot";
-import {
-  focusSeries,
-  type FocusSeriesPluginMessageBus,
-  legend,
-  type LegendProps,
-  tooltip,
-  type TooltipProps,
-} from "@dschz/solid-uplot/plugins";
+import { createPluginBus, Legend, SolidUplot, Tooltip, useUplot } from "@dschz/solid-uplot";
+import { focusSeries, type FocusSeriesPluginMessageBus } from "@dschz/solid-uplot/plugins";
+import { getSeriesData } from "@dschz/solid-uplot/utils";
 import { type Component, For } from "solid-js";
 
 const bus = createPluginBus<FocusSeriesPluginMessageBus>();
@@ -14,10 +8,11 @@ const bus = createPluginBus<FocusSeriesPluginMessageBus>();
 /**
  * Compact legend that shows series in a horizontal layout
  */
-const CompactLegend: Component<LegendProps> = (props) => {
+const CompactLegend: Component = () => {
+  const { u } = useUplot();
   return (
     <div class="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white/95 px-3 py-2 shadow-sm backdrop-blur-sm">
-      <For each={props.seriesData}>
+      <For each={getSeriesData(u())}>
         {(series) => (
           <div class="flex items-center gap-1.5">
             <div
@@ -37,11 +32,12 @@ const CompactLegend: Component<LegendProps> = (props) => {
 /**
  * Detailed legend with larger indicators and more spacing
  */
-const DetailedLegend: Component<LegendProps> = (props) => {
+const DetailedLegend: Component = () => {
+  const { u } = useUplot();
   return (
     <div class="space-y-2 rounded-lg border border-gray-200 bg-white p-4 shadow-md">
       <div class="text-sm font-semibold text-gray-800">Series</div>
-      <For each={props.seriesData}>
+      <For each={getSeriesData(u())}>
         {(series) => (
           <div class="flex items-center gap-3">
             <div
@@ -59,14 +55,12 @@ const DetailedLegend: Component<LegendProps> = (props) => {
 };
 
 /**
- * Minimal legend that stays out of the way during chart interactions
+ * Minimal legend that stays out of the way during chart interactions: it dims while the cursor is
+ * over a data point (and the tooltip shows), from the cursor state on the chart's bus.
  */
-const MinimalLegend: Component<LegendProps> = (props) => {
-  // Check if tooltip is visible to provide subtle visual feedback
-  const isTooltipVisible = () => {
-    const cursorData = props.bus.data.cursor.state[props.u.root.id];
-    return Boolean(cursorData);
-  };
+const MinimalLegend: Component = () => {
+  const { u, bus } = useUplot();
+  const isTooltipVisible = () => Boolean(bus.data.cursor.state[u().root.id]);
 
   return (
     <div
@@ -76,7 +70,7 @@ const MinimalLegend: Component<LegendProps> = (props) => {
       }}
     >
       <div class="flex flex-wrap items-center gap-2">
-        <For each={props.seriesData}>
+        <For each={getSeriesData(u())}>
           {(series) => (
             <div class="flex items-center gap-1">
               <div
@@ -95,15 +89,17 @@ const MinimalLegend: Component<LegendProps> = (props) => {
 };
 
 /**
- * Simple tooltip for the examples
+ * Simple tooltip content for the examples: the cursor index comes in, the chart comes from
+ * useUplot().
  */
-const SimpleTooltip: Component<TooltipProps> = (props) => {
+const SimpleTooltip: Component<{ readonly idx: number }> = (props) => {
+  const { u, data } = useUplot();
   return (
     <div class="rounded-lg border border-gray-200 bg-white p-2 shadow-lg">
-      <div class="mb-1 text-sm font-medium">Index: {props.cursor.idx}</div>
-      <For each={props.seriesData}>
+      <div class="mb-1 text-sm font-medium">Index: {props.idx}</div>
+      <For each={getSeriesData(u())}>
         {(series) => {
-          const value = () => props.u.data[series.seriesIdx]?.[props.cursor.idx];
+          const value = () => data()[series.seriesIdx]?.[props.idx];
           return (
             <div class="flex items-center gap-2">
               <div
@@ -142,7 +138,7 @@ export const LegendShowcasePage: Component = () => {
   return (
     <div class="container mx-auto max-w-6xl p-8">
       <div class="mb-8 flex items-center justify-between">
-        <h1 class="text-3xl font-bold">Legend Plugin Showcase</h1>
+        <h1 class="text-3xl font-bold">Legend Showcase</h1>
         <a
           href="https://github.com/dsnchz/solid-uplot/blob/main/apps/playground/pages/LegendShowcase.tsx"
           target="_blank"
@@ -161,9 +157,9 @@ export const LegendShowcasePage: Component = () => {
       </div>
 
       <p class="mb-8 text-gray-600">
-        The legend plugin provides a flexible system for rendering custom legend components with
-        various placement options. This page demonstrates different legend styles that work
-        harmoniously with chart interactions without interfering with data exploration.
+        <code>&lt;Legend&gt;</code> renders your own legend content in a corner of the plotting
+        area. This page demonstrates different legend styles that work harmoniously with chart
+        interactions without interfering with data exploration.
       </p>
 
       <div class="space-y-12">
@@ -180,13 +176,14 @@ export const LegendShowcasePage: Component = () => {
               data={sampleData}
               scales={{ x: { time: false } }}
               series={sampleSeries}
-              plugins={[
-                tooltip(SimpleTooltip),
-                focusSeries({ pxThreshold: 15 }),
-                legend(CompactLegend, { placement: "top-left" }),
-              ]}
+              plugins={[focusSeries({ pxThreshold: 15 })]}
               pluginBus={bus}
-            />
+            >
+              <Tooltip>{(cursor) => <SimpleTooltip idx={cursor().idx} />}</Tooltip>
+              <Legend placement="top-left">
+                <CompactLegend />
+              </Legend>
+            </SolidUplot>
           </div>
         </section>
 
@@ -203,13 +200,14 @@ export const LegendShowcasePage: Component = () => {
               data={sampleData}
               scales={{ x: { time: false } }}
               series={sampleSeries}
-              plugins={[
-                tooltip(SimpleTooltip),
-                focusSeries({ pxThreshold: 15 }),
-                legend(DetailedLegend, { placement: "top-right" }),
-              ]}
+              plugins={[focusSeries({ pxThreshold: 15 })]}
               pluginBus={bus}
-            />
+            >
+              <Tooltip>{(cursor) => <SimpleTooltip idx={cursor().idx} />}</Tooltip>
+              <Legend placement="top-right">
+                <DetailedLegend />
+              </Legend>
+            </SolidUplot>
           </div>
         </section>
 
@@ -227,26 +225,26 @@ export const LegendShowcasePage: Component = () => {
               data={sampleData}
               scales={{ x: { time: false } }}
               series={sampleSeries}
-              plugins={[
-                tooltip(SimpleTooltip),
-                focusSeries({ pxThreshold: 15 }),
-                legend(MinimalLegend, {
-                  placement: "top-left",
-                }),
-              ]}
+              plugins={[focusSeries({ pxThreshold: 15 })]}
               pluginBus={bus}
-            />
+            >
+              <Tooltip>{(cursor) => <SimpleTooltip idx={cursor().idx} />}</Tooltip>
+              <Legend placement="top-left">
+                <MinimalLegend />
+              </Legend>
+            </SolidUplot>
           </div>
         </section>
       </div>
 
       <div class="mt-12 rounded-lg border border-blue-200 bg-blue-50 p-6">
-        <h3 class="mb-2 text-lg font-semibold text-blue-900">Legend Plugin Features</h3>
+        <h3 class="mb-2 text-lg font-semibold text-blue-900">&lt;Legend&gt; Features</h3>
         <ul class="space-y-2 text-blue-800">
           <li class="flex items-start gap-2">
             <span class="mt-1 text-blue-600">•</span>
             <span>
-              <strong>Custom Components:</strong> Render any SolidJS component as a legend
+              <strong>Custom Content:</strong> Render any SolidJS content as a legend; showing or
+              hiding it leaves the chart alone
             </span>
           </li>
           <li class="flex items-start gap-2">
@@ -265,15 +263,15 @@ export const LegendShowcasePage: Component = () => {
           <li class="flex items-start gap-2">
             <span class="mt-1 text-blue-600">•</span>
             <span>
-              <strong>Plugin Bus Access:</strong> Legend components can read from and react to other
-              plugins
+              <strong>Chart Access:</strong> Legend content reads the chart (its series, the cursor,
+              other plugins' state) with useUplot()
             </span>
           </li>
           <li class="flex items-start gap-2">
             <span class="mt-1 text-blue-600">•</span>
             <span>
-              <strong>Automatic Sizing:</strong> Legends are constrained within the chart canvas
-              area
+              <strong>Automatic Sizing:</strong> Legends never grow past the plotting area, on every
+              resize, and scroll when their content is bigger
             </span>
           </li>
         </ul>

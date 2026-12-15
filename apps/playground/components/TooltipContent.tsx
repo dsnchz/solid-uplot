@@ -1,14 +1,18 @@
-import type { TooltipProps } from "@dschz/solid-uplot/plugins";
+import { useUplot } from "@dschz/solid-uplot";
+import { getSeriesData } from "@dschz/solid-uplot/utils";
 import { For, Show } from "solid-js";
 
-export const Tooltip = (props: TooltipProps) => {
-  const xDate = () => new Date(props.cursor.xValue * 1000).toLocaleDateString();
+/**
+ * Content for `<Tooltip>`: the cursor's index and x value come in, the chart comes from
+ * useUplot(). `data()` re-runs on every data update, so values follow streaming data under a
+ * still cursor.
+ */
+export const TooltipContent = (props: { readonly idx: number; readonly xValue: number }) => {
+  const { u, data } = useUplot();
 
   return (
     <div
       style={{
-        "z-index": 1000,
-        "pointer-events": "none",
         background: "white",
         border: "1px solid #ccc",
         padding: "6px 8px",
@@ -25,12 +29,12 @@ export const Tooltip = (props: TooltipProps) => {
           "padding-bottom": "4px",
         }}
       >
-        {xDate()}
+        Time {props.xValue}
       </div>
       <div>
-        <For each={props.seriesData}>
+        <For each={getSeriesData(u())}>
           {(s) => {
-            const cursorValue = () => props.u.data[s.seriesIdx]?.[props.cursor.idx];
+            const cursorValue = () => data()[s.seriesIdx]?.[props.idx];
 
             return (
               <Show when={s.visible}>
