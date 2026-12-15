@@ -7,6 +7,7 @@ import {
   createSignal,
   Errored,
   flush,
+  isPending,
   Loading,
   Show,
   useContext,
@@ -14,6 +15,7 @@ import {
 import type uPlot from "uplot";
 import { afterEach, describe, expect, type MockInstance, test, vi } from "vitest";
 
+import { Overlay } from "../chart.tsx";
 import { createPluginBus } from "../createPluginBus.ts";
 import { legend } from "../plugins/legend.tsx";
 import { tooltip } from "../plugins/tooltip.tsx";
@@ -216,6 +218,71 @@ describe("async props", () => {
     expect((onCreate.mock.calls[0]![0] as uPlot).data).toEqual(D1);
   });
 
+  // The README's loading-overlay recipe: the chart stays mounted with its axes, and the overlay
+  // covers only the plotting area (uPlot's u.over), only while data is pending.
+  test("a loading overlay sits on the plotting area while data is pending, and only then", async () => {
+    const source = createControlledSource<uPlot.AlignedData>();
+    const [version, setVersion] = createSignal(1);
+    let chart: uPlot | undefined;
+    const status = () => document.querySelector('[data-testid="status"]');
+    /** Elements in u.over that aren't uPlot's own (uPlot's are classed `u-*`). */
+    const added = () =>
+      Array.from(chart!.over.children).filter((el) => !el.className.startsWith("u-"));
+
+    const { artifact } = await captureArtifact(async () => {
+      const Page = () => {
+        const data = createMemo(() => {
+          version();
+          return source.request();
+        });
+        return (
+          <SolidUplot series={SERIES} data={data()} onCreate={(u) => (chart = u)}>
+            <Loading
+              fallback={
+                <Overlay>
+                  <p data-testid="status">loading</p>
+                </Overlay>
+              }
+            >
+              <Show when={isPending(data)}>
+                <Overlay>
+                  <p data-testid="status">updating</p>
+                </Overlay>
+              </Show>
+            </Loading>
+          </SolidUplot>
+        );
+      };
+      render(() => <Page />);
+
+      // First load: the chart is up and empty, and the fallback covers its plotting area.
+      await waitFor(() => expect(status()?.textContent).toBe("loading"));
+      expect(chart!.data.flat()).toHaveLength(0);
+      expect(chart!.over.contains(status())).toBe(true);
+
+      source.resolve(0, D1);
+      await waitFor(() => expect(chart!.data).toEqual(D1));
+      await waitFor(() => expect(status()).toBeNull());
+      expect(added()).toHaveLength(0);
+
+      // Refetch: the badge covers the plotting area over the previous data.
+      setVersion(2);
+      flush();
+      await waitFor(() => expect(status()?.textContent).toBe("updating"));
+      expect(chart!.over.contains(status())).toBe(true);
+      expect(chart!.data).toEqual(D1);
+
+      source.resolve(1, D2);
+      await waitFor(() => expect(chart!.data).toEqual(D2));
+      await waitFor(() => expect(status()).toBeNull());
+      expect(added()).toHaveLength(0);
+    });
+
+    // FALLBACK_FLASH (info): fallbacks shown for under 150ms, because this test resolves its
+    // fetches at once. It also counts <Overlay>'s own empty boundary while the chart is created.
+    expect(artifact).toHaveNoDiagnostics({ allow: ["FALLBACK_FLASH"] });
+  });
+
   // The value is read inside the props (a getter), as `data={data()}` is, never in `Page`.
   // With autoResize, only the size effect reads `width`; without it, the reserved size does too.
   test.each([
@@ -342,6 +409,80 @@ describe("chart updates", () => {
     setWidth(500);
     flush();
     expect(updates!.setSize).toHaveBeenCalledExactlyOnceWith({ width: 500, height: 300 });
+  });
+
+  // Series derived from the same response as the data: every refetch builds a new array.
+  describe("options derived from a response", () => {
+    type Response = { readonly labels: string[]; readonly data: uPlot.AlignedData };
+    const format = (_u: uPlot, v: number) => `${v} ms`;
+
+    const renderFromResponse = (toSeries: (res: Response) => uPlot.Series[]) => {
+      const source = createControlledSource<Response>();
+      const [version, setVersion] = createSignal(1);
+      const created: uPlot[] = [];
+      const Page = () => {
+        const res = createMemo(() => {
+          version();
+          return source.request();
+        });
+        return (
+          <SolidUplot
+            series={toSeries(res())}
+            data={res().data}
+            onCreate={(u) => created.push(u)}
+          />
+        );
+      };
+      render(() => <Page />);
+      const refetch = () => {
+        setVersion((v) => v + 1);
+        flush();
+      };
+      return { source, created, refetch };
+    };
+
+    test("a refetch with equal options keeps the chart and updates its data", async () => {
+      const { source, created, refetch } = renderFromResponse((res) => [
+        {},
+        ...res.labels.map((label) => ({ label, value: format })),
+      ]);
+      source.resolve(0, { labels: ["A"], data: D1 });
+      await waitFor(() => expect(created).toHaveLength(1));
+
+      refetch();
+      source.resolve(1, { labels: ["A"], data: D2 });
+      await waitFor(() => expect(created[0]!.data).toEqual(D2));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(created).toHaveLength(1);
+    });
+
+    test("a refetch with changed options recreates the chart", async () => {
+      const { source, created, refetch } = renderFromResponse((res) => [
+        {},
+        ...res.labels.map((label) => ({ label })),
+      ]);
+      source.resolve(0, { labels: ["A"], data: D1 });
+      await waitFor(() => expect(created).toHaveLength(1));
+
+      refetch();
+      source.resolve(1, { labels: ["B"], data: D2 });
+      await waitFor(() => expect(created).toHaveLength(2));
+      expect(created[1]!.series[1]!.label).toBe("B");
+      expect(created[1]!.data).toEqual(D2);
+    });
+
+    test("functions are compared by reference: a new one is a change", async () => {
+      const { source, created, refetch } = renderFromResponse((res) => [
+        {},
+        ...res.labels.map((label) => ({ label, value: (_u: uPlot, v: number) => `${v}` })),
+      ]);
+      source.resolve(0, { labels: ["A"], data: D1 });
+      await waitFor(() => expect(created).toHaveLength(1));
+
+      refetch();
+      source.resolve(1, { labels: ["A"], data: D2 });
+      await waitFor(() => expect(created).toHaveLength(2));
+    });
   });
 });
 

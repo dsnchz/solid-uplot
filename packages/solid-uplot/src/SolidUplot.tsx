@@ -162,8 +162,43 @@ const ABSENT: unique symbol = Symbol("absent");
  * `<Loading>` boundary, and a refetch keeps the previous value until the new one lands.
  * A rejected source still throws; see {@link escalate}.
  */
-const createGuard = <V,>(read: () => V, name: string) =>
-  createMemo<V | typeof ABSENT>(read, { loadingValue: ABSENT, name: `SolidUplot.${name}` });
+const createGuard = <V,>(read: () => V, name: string, equals?: (a: V, b: V) => boolean) =>
+  createMemo<V | typeof ABSENT>(read, {
+    loadingValue: ABSENT,
+    name: `SolidUplot.${name}`,
+    ...(equals && {
+      equals: (a: V | typeof ABSENT, b: V | typeof ABSENT) =>
+        a === ABSENT || b === ABSENT ? a === b : equals(a, b),
+    }),
+  });
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+  if (value === null || typeof value !== "object") return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+};
+
+/**
+ * Equality for chart options: arrays and plain objects by content, everything else (functions,
+ * class instances, DOM nodes, typed arrays) by reference. Options derived from a response are
+ * rebuilt on every refetch; this keeps an unchanged result from recreating the chart.
+ */
+const sameOption = (a: unknown, b: unknown): boolean => {
+  if (Object.is(a, b)) return true;
+  if (Array.isArray(a)) {
+    return Array.isArray(b) && a.length === b.length && a.every((v, i) => sameOption(v, b[i]));
+  }
+  if (!isPlainObject(a) || !isPlainObject(b)) return false;
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => Object.hasOwn(b, key) && sameOption(a[key], b[key]))
+  );
+};
+
+/** Same entries by reference: plugin factories and plugin objects are compared as given. */
+const sameItems = (a: readonly unknown[], b: readonly unknown[]) =>
+  a.length === b.length && a.every((v, i) => v === b[i]);
 
 /**
  * Error arm of the effects that read guarded props. Without one, Solid only logs an effect's
@@ -269,6 +304,14 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
       autoResize: _props.autoResize,
     }),
     "config",
+    // A new chart only when something changed: equal options re-derived from a refetched
+    // response keep the chart (and its zoom). The bus is compared by reference, never by content.
+    (a, b) =>
+      sameOption(a.options, b.options) &&
+      sameItems(a.plugins, b.plugins) &&
+      a.bus === b.bus &&
+      a.onCursorMove === b.onCursorMove &&
+      a.autoResize === b.autoResize,
   );
   const size = createGuard(() => ({ width: _props.width, height: _props.height }), "size");
   const update = createGuard(
