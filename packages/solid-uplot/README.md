@@ -25,6 +25,7 @@
 - 🎨 Built-in cursor tracking and series focusing (`focusSeries`)
 - 📱 Responsive sizing support with auto-resize capabilities
 - ⏳ Async-ready: pass pending async data and options straight in, no `<Loading>` boundary needed
+- 🌀 Loading and error states on the chart: `<LoadingOverlay>` shows a spinner while data loads, a badge while it refetches, and an error with retry when it fails, while the chart stays mounted with its last good data
 - 🖥️ Server-rendering ready: renders on the server and hydrates; the chart draws in the browser
 
 ## 📦 Installation
@@ -65,6 +66,7 @@ bun start
 The playground runs at `http://localhost:3000` and includes interactive demos for:
 
 - Chart UI as components: tooltip, legend, overlays and annotations (the **Overlays** page)
+- Async data: loading, refetch and error states with `<LoadingOverlay>`, with adjustable latency and a forced failure (the **Async Data** page)
 - The built-in plugins (focus series, plus the deprecated tooltip and legend plugins) on top of the built-in cursor tracking
 - Responsive and auto-resize chart patterns
 - Custom plugin development
@@ -227,6 +229,37 @@ const MyChart = () => {
 ```
 
 No plugin bus and no cursor plugin needed: every chart tracks the cursor itself and has a bus of its own. Create a bus with `createPluginBus()` only to share it between charts or with components outside the chart (see [Plugin Bus Architecture](#plugin-bus-architecture)).
+
+### With async data
+
+Pass the pending value straight in, and let `<LoadingOverlay>` show the wait and any failure on the chart:
+
+```tsx
+import { createMemo, createSignal } from "solid-js";
+import { LoadingOverlay, SolidUplot } from "@dschz/solid-uplot";
+
+const LatencyChart = () => {
+  const [range, setRange] = createSignal("1h");
+  // fetchLatency(range) returns a Promise of the chart's data: no <Loading> boundary needed
+  const data = createMemo(() => fetchLatency(range()));
+
+  return (
+    <SolidUplot data={data()} series={[{}, { label: "p95 (ms)", stroke: "#2563eb" }]}>
+      <LoadingOverlay
+        updating={<span class="badge">Updating…</span>}
+        error={(err, retry) => (
+          <button onClick={retry}>Couldn't load ({String(err())}). Retry</button>
+        )}
+        delay={200}
+      >
+        <span class="spinner" />
+      </LoadingOverlay>
+    </SolidUplot>
+  );
+};
+```
+
+The chart mounts at once with its axes. The spinner covers the plotting area until the first data lands; changing `range()` refetches, with the badge over the previous data; a failed fetch shows the error over the last good data instead of replacing the chart. See [Loading overlay](#loading-overlay).
 
 ## 🧩 Chart UI as Components
 
