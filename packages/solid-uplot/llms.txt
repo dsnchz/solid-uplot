@@ -103,7 +103,10 @@ const data = createMemo(() => fetchSeries(range())); // returns a Promise
 - Chart options (`series`, `axes`, `scales`, ...): the chart is not created until every option
   has loaded, then created once. A later refetch recreates it when the new value lands and
   differs: options compare by content (arrays, plain objects), functions and other objects by
-  reference, so `series={toSeries(res())}` re-derived unchanged on a data refetch keeps the chart.
+  reference, so `series={toSeries(res())}` re-derived unchanged on a data refetch keeps the chart
+  (zoom then follows `resetScales`, as for any data update). A real change builds a new chart that
+  keeps the x window, unless the x scale's own options changed or new data comes in the same
+  update with `resetScales` on (default).
 - `width` / `height`: the defaults are used (and reserved) until they load.
 - Show the wait on the chart with `<LoadingOverlay>` (below). It keeps the chart mounted. To
   replace the whole chart with a placeholder until the first data instead, read the value under

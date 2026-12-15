@@ -11,6 +11,7 @@ Loading state for async charts:
 
 Fixed:
 
-- Options re-derived to equal values no longer recreate the chart. Series built from the same response as the data (`series={toSeries(res())}`) are a new array on every refetch, so every data refetch destroyed and rebuilt the chart and reset its zoom. Options now compare by content (arrays and plain objects), with functions and other objects by reference.
+- Options re-derived to equal values no longer recreate the chart. Series built from the same response as the data (`series={toSeries(res())}`) are a new array on every refetch, so every data refetch destroyed and rebuilt the chart (losing its zoom even with `resetScales={false}`). Options now compare by content (arrays and plain objects), with functions and other objects by reference.
+- A real options change keeps the x zoom: the rebuilt chart opens on the window the previous one showed. Not when the x scale's own options changed, or when new data arrives in the same update while `resetScales` is on (as a data update resets the zoom).
 - Docs: clickable overlay content needs only `pointer-events: auto`. The advice to also stop `mousedown` propagation was unnecessary: uPlot starts a drag-to-zoom only from presses on the plotting area itself, never on content over it (now covered by an e2e test).
 - Async `width`/`height` reserve the default size while they load (the chart is drawn at that size meanwhile), so the page no longer shifts when the chart appears.

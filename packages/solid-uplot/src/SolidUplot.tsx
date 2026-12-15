@@ -216,7 +216,7 @@ type ChartConfig = {
 
 /**
  * A new chart only when something changed: equal options re-derived from a refetched response
- * keep the chart (and its zoom). The bus is compared by reference, never by content.
+ * keep the chart. The bus is compared by reference, never by content.
  */
 const sameConfig = (a: ChartConfig, b: ChartConfig) =>
   sameOption(a.options, b.options) &&
@@ -237,6 +237,34 @@ const peek = <V,>(guard: () => V, fallback: () => V): V => {
   } catch {
     return untrack(fallback);
   }
+};
+
+/** The x window a rebuilt chart inherits. */
+type XWindow = {
+  readonly key: string;
+  readonly min: number;
+  readonly max: number;
+  /** The x scale's options it was shown under: a change to them means a new way of ranging. */
+  readonly scaleOptions: unknown;
+  /** The data it was shown over. */
+  readonly data: uPlot.AlignedData | undefined;
+};
+
+/**
+ * The chart's current x window (the axis uPlot drag-zooms by default). Read from the chart itself:
+ * uPlot applies scale changes in a microtask, so a zoom can't be told apart from auto-ranging as
+ * it happens. Carrying an un-zoomed window is harmless: with the same data it is the full extent,
+ * and with new data it is only carried when `resetScales` is off, where uPlot keeps it too.
+ */
+const readXWindow = (
+  u: uPlot,
+  scaleOptions: unknown,
+  data: uPlot.AlignedData | undefined,
+): XWindow | undefined => {
+  const key = u.series[0]?.scale ?? "x";
+  const scale = u.scales[key];
+  if (scale?.min == null || scale.max == null) return undefined;
+  return { key, min: scale.min, max: scale.max, scaleOptions, data };
 };
 
 /** One input's state, ranked: a chart's status is its inputs' highest. */
@@ -538,6 +566,13 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
     | { readonly data: uPlot.AlignedData; readonly resetScales?: boolean }
     | undefined;
   let appliedSize: { readonly width: number; readonly height: number } | undefined;
+  // The zoom of the chart being replaced, read as it is destroyed; the next chart inherits it.
+  let carriedZoom: XWindow | undefined;
+  // The data last sent to the chart, and the data its scales were last committed for. uPlot applies
+  // a data update's scales in a microtask, so for a moment the window shown is still the previous
+  // data's: the window a rebuild inherits is compared by the data it belongs to.
+  let sentData: uPlot.AlignedData | undefined;
+  let windowData: uPlot.AlignedData | undefined;
 
   // When hydrating, create the chart after the hydration pass, not inside it. Children that read
   // the chart wait for it; a <Loading> the server rendered as a fallback ends hydration only once
@@ -573,7 +608,10 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
 
         plugins.push(
           createChartSignalsPlugin({
-            layout: () => setLayout((n) => n + 1),
+            layout: () => {
+              windowData = sentData;
+              setLayout((n) => n + 1);
+            },
             data: () => setDataRevision((n) => n + 1),
           }),
         );
@@ -615,8 +653,25 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
           container,
         );
 
+        // A rebuild (an options change) keeps the x zoom, unless the x scale's own options changed
+        // (a new way of ranging x) or new data arrives with it while `resetScales` is on (a data
+        // update resets the zoom too).
+        const zoom = carriedZoom;
+        carriedZoom = undefined;
+        const resetScales = updateNow === ABSENT || updateNow.resetScales !== false;
+        const optionsOf = (key: string) => (current.options as uPlot.Options).scales?.[key];
+        if (
+          zoom &&
+          instance.scales[zoom.key] &&
+          sameOption(zoom.scaleOptions, optionsOf(zoom.key)) &&
+          (initialData === zoom.data || !resetScales)
+        ) {
+          instance.setScale(zoom.key, { min: zoom.min, max: zoom.max });
+        }
+
         appliedUpdate = updateNow === ABSENT ? { data: initialData } : updateNow;
         appliedSize = initialSize;
+        sentData = windowData = initialData;
 
         untrack(() => _props.onCreate)?.(instance, { seriesData: getSeriesData(instance) });
 
@@ -630,7 +685,9 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
         const layoutObserver = new ResizeObserver(() => instance.syncRect(true));
         layoutObserver.observe(container.parentElement!);
 
+        const xKey = instance.series[0]?.scale ?? "x";
         return () => {
+          carriedZoom = readXWindow(instance, optionsOf(xKey), windowData);
           layoutObserver.disconnect();
           instance.destroy();
         };
@@ -697,6 +754,7 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
           return;
         }
         appliedUpdate = next;
+        sentData = next.data;
         current.u.setData(next.data, next.resetScales);
       },
     },

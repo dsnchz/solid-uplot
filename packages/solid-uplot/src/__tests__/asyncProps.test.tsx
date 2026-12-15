@@ -472,6 +472,141 @@ describe("chart updates", () => {
     expect(updates!.setSize).toHaveBeenCalledExactlyOnceWith({ width: 500, height: 300 });
   });
 
+  // A real options change builds a new chart; the x zoom carries over to it.
+  describe("zoom across a rebuild", () => {
+    const XS: uPlot.AlignedData = [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    ];
+    const XS2: uPlot.AlignedData = [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17],
+    ];
+    const xRange = (u: uPlot) => [u.scales["x"]!.min, u.scales["x"]!.max];
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+    const renderZoomable = (
+      initial: {
+        readonly label: string;
+        readonly data: uPlot.AlignedData;
+        readonly xScale: uPlot.Scale;
+      },
+      resetScales?: boolean,
+    ) => {
+      const [state, setState] = createSignal(initial);
+      const created: uPlot[] = [];
+      render(() => (
+        <SolidUplot
+          series={[{}, { label: state().label }]}
+          data={state().data}
+          scales={{ x: state().xScale }}
+          resetScales={resetScales}
+          onCreate={(u) => created.push(u)}
+        />
+      ));
+      return { created, setState };
+    };
+
+    test("a real options change keeps the x zoom", async () => {
+      const { created, setState } = renderZoomable({
+        label: "A",
+        data: XS,
+        xScale: { time: false },
+      });
+      await waitFor(() => expect(created).toHaveLength(1));
+      created[0]!.setScale("x", { min: 2, max: 5 });
+      await settle();
+
+      setState((s) => ({ ...s, label: "B" }));
+      await waitFor(() => expect(created).toHaveLength(2));
+      await settle();
+      expect(created[1]!.series[1]!.label).toBe("B");
+      expect(xRange(created[1]!)).toEqual([2, 5]);
+    });
+
+    test("after a data update, a later options change keeps the zoom made since", async () => {
+      const { created, setState } = renderZoomable({
+        label: "A",
+        data: XS,
+        xScale: { time: false },
+      });
+      await waitFor(() => expect(created).toHaveLength(1));
+      setState((s) => ({ ...s, data: XS2 })); // a data update: same chart, scales reset
+      await waitFor(() => expect(xRange(created[0]!)).toEqual([0, 12]));
+      created[0]!.setScale("x", { min: 3, max: 6 });
+      await settle();
+
+      setState((s) => ({ ...s, label: "B" }));
+      await waitFor(() => expect(created).toHaveLength(2));
+      await settle();
+      expect(xRange(created[1]!)).toEqual([3, 6]);
+    });
+
+    test("not zoomed: the new chart ranges itself", async () => {
+      const { created, setState } = renderZoomable({
+        label: "A",
+        data: XS,
+        xScale: { time: false },
+      });
+      await waitFor(() => expect(created).toHaveLength(1));
+      await settle();
+
+      setState((s) => ({ ...s, label: "B" }));
+      await waitFor(() => expect(created).toHaveLength(2));
+      await settle();
+      expect(xRange(created[1]!)).toEqual([0, 10]);
+    });
+
+    test("new data in the same update resets it, as a data update does", async () => {
+      const { created, setState } = renderZoomable({
+        label: "A",
+        data: XS,
+        xScale: { time: false },
+      });
+      await waitFor(() => expect(created).toHaveLength(1));
+      created[0]!.setScale("x", { min: 2, max: 5 });
+      await settle();
+
+      setState((s) => ({ ...s, label: "B", data: XS2 }));
+      await waitFor(() => expect(created).toHaveLength(2));
+      await settle();
+      expect(xRange(created[1]!)).toEqual([0, 12]);
+    });
+
+    test("with resetScales={false}, it is kept even with new data", async () => {
+      const { created, setState } = renderZoomable(
+        { label: "A", data: XS, xScale: { time: false } },
+        false,
+      );
+      await waitFor(() => expect(created).toHaveLength(1));
+      created[0]!.setScale("x", { min: 2, max: 5 });
+      await settle();
+
+      setState((s) => ({ ...s, label: "B", data: XS2 }));
+      await waitFor(() => expect(created).toHaveLength(2));
+      await settle();
+      expect(xRange(created[1]!)).toEqual([2, 5]);
+    });
+
+    test("a change to the x scale's own options isn't overridden by the old zoom", async () => {
+      const { created, setState } = renderZoomable({
+        label: "A",
+        data: XS,
+        xScale: { time: false },
+      });
+      await waitFor(() => expect(created).toHaveLength(1));
+      created[0]!.setScale("x", { min: 2, max: 5 });
+      await settle();
+
+      // A range function that pads the data's extent by 1: the new chart ranges x its own way.
+      const padded: uPlot.Range.Function = (_u, min, max) => [min - 1, max + 1];
+      setState((s) => ({ ...s, xScale: { time: false, range: padded } }));
+      await waitFor(() => expect(created).toHaveLength(2));
+      await settle();
+      expect(xRange(created[1]!)).toEqual([-1, 11]);
+    });
+  });
+
   // Series derived from the same response as the data: every refetch builds a new array.
   describe("options derived from a response", () => {
     type Response = { readonly labels: string[]; readonly data: uPlot.AlignedData };

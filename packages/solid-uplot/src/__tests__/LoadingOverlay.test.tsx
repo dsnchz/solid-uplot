@@ -669,7 +669,7 @@ describe("<LoadingOverlay error>", () => {
     expect(created).toHaveLength(1);
   });
 
-  test("options from the failed response: a retry keeps the chart (and its zoom)", async () => {
+  test("options from the failed response: a retry keeps the chart, not a rebuilt one", async () => {
     type Response = { readonly labels: string[]; readonly data: uPlot.AlignedData };
     const { source, memo, refetch } = createRefetchable<Response>();
     const created: uPlot[] = [];
@@ -691,7 +691,6 @@ describe("<LoadingOverlay error>", () => {
     const { getByTestId } = render(() => <Page />);
     source.resolve(0, { labels: ["A"], data: D1 });
     await waitFor(() => expect(created[0]?.data).toEqual(D1));
-    created[0]!.setScale("x", { min: 2, max: 3 });
 
     refetch();
     source.reject(1, new Error("fetch failed"));
