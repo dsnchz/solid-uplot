@@ -1,9 +1,9 @@
-import { createPluginBus, SolidUplot } from "@dschz/solid-uplot";
-import { focusSeries, type FocusSeriesPluginMessageBus, tooltip } from "@dschz/solid-uplot/plugins";
+import { createPluginBus, SolidUplot, Tooltip } from "@dschz/solid-uplot";
+import { focusSeries, type FocusSeriesPluginMessageBus } from "@dschz/solid-uplot/plugins";
 import { createSignal, onSettled } from "solid-js";
 import uPlot from "uplot";
 
-import { Tooltip } from "../components/Tooltip";
+import { TooltipContent } from "../components/TooltipContent";
 
 // Initial data setup
 const MAX_POINTS = 100;
@@ -151,8 +151,12 @@ export const Streaming = () => {
             scales={chartOptions1.scales}
             data={data1()}
             pluginBus={pluginBus}
-            plugins={[...plugins, tooltip(Tooltip)]}
-          />
+            plugins={plugins}
+          >
+            <Tooltip>
+              {(cursor) => <TooltipContent idx={cursor().idx} xValue={cursor().xValue} />}
+            </Tooltip>
+          </SolidUplot>
         </div>
       </div>
     </div>

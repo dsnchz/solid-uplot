@@ -24,20 +24,17 @@ const BasicChart = () => {
 `;
 
 const pluginShowcaseCode = `
-import { SolidUplot } from "@dschz/solid-uplot";
-import { tooltip, focusSeries } from "@dschz/solid-uplot/plugins";
+import { Legend, SolidUplot, Tooltip } from "@dschz/solid-uplot";
+import { focusSeries } from "@dschz/solid-uplot/plugins";
 
 const PluginShowcase = () => {
   return (
-    <SolidUplot
-      data={data}
-      width={600}
-      height={400}
-      plugins={[
-        tooltip(MyTooltip),
-        focusSeries(),
-      ]}
-    />
+    <SolidUplot data={data} width={600} height={400} plugins={[focusSeries()]}>
+      <Tooltip>{(cursor) => <MyTooltip idx={cursor().idx} />}</Tooltip>
+      <Legend>
+        <MyLegend />
+      </Legend>
+    </SolidUplot>
   );
 };
 `;
@@ -107,7 +104,7 @@ export const Examples: Component = () => {
 
       <ExampleViewer
         title="Plugin Showcase"
-        description="Demonstrating the power of the plugin system"
+        description="The focusSeries plugin with <Tooltip> and <Legend> children: hover a series to focus it"
         component={PluginShowcase}
         sourceCode={pluginShowcaseCode}
         category="Plugin"

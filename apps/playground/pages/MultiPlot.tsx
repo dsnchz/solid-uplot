@@ -1,22 +1,18 @@
-import { createPluginBus, SolidUplot } from "@dschz/solid-uplot";
-import {
-  focusSeries,
-  type FocusSeriesPluginMessageBus,
-  tooltip,
-  type TooltipProps,
-} from "@dschz/solid-uplot/plugins";
-import type { SeriesDatum } from "@dschz/solid-uplot/utils";
+import { createPluginBus, SolidUplot, Tooltip, useUplot } from "@dschz/solid-uplot";
+import { focusSeries, type FocusSeriesPluginMessageBus } from "@dschz/solid-uplot/plugins";
+import { getSeriesData, type SeriesDatum } from "@dschz/solid-uplot/utils";
 import { type Component, For } from "solid-js";
 
 const bus = createPluginBus<FocusSeriesPluginMessageBus>();
 
 /**
- * Shared tooltip component for all synchronized charts.
- * Demonstrates how the same tooltip component can be reused across multiple charts
- * while maintaining focus series highlighting through the plugin bus system.
+ * Tooltip content shared by all synchronized charts. Each chart's `<Tooltip>` passes its own
+ * cursor index; the focus comes from the bus the charts share, so every tooltip emphasizes the
+ * series focused on whichever chart the pointer is over.
  */
-const SyncedTooltip: Component<TooltipProps> = (props) => {
-  const focusedSeries = () => props.focusedSeries?.targets || [];
+const SyncedTooltip: Component<{ readonly idx: number }> = (props) => {
+  const { u, data, bus } = useUplot<FocusSeriesPluginMessageBus>();
+  const focusedSeries = () => bus.data.focusSeries?.targets ?? [];
 
   const isSeriesFocused = (series: SeriesDatum) => {
     return focusedSeries().some((target) => {
@@ -28,10 +24,10 @@ const SyncedTooltip: Component<TooltipProps> = (props) => {
 
   return (
     <div class="rounded-lg border border-gray-200 bg-white p-2 shadow-lg">
-      <div class="mb-1 text-sm font-medium">X: {props.cursor.idx}</div>
-      <For each={props.seriesData}>
+      <div class="mb-1 text-sm font-medium">X: {props.idx}</div>
+      <For each={getSeriesData(u())}>
         {(series) => {
-          const value = () => props.u.data[series.seriesIdx]?.[props.cursor.idx];
+          const value = () => data()[series.seriesIdx]?.[props.idx];
           const isFocused = () => isSeriesFocused(series);
 
           return (
@@ -67,7 +63,7 @@ const SyncedTooltip: Component<TooltipProps> = (props) => {
 
 export const MultiPlotPage: Component = () => {
   const syncKey = "multi-plot-sync";
-  const plugins = [tooltip(SyncedTooltip), focusSeries({ pxThreshold: 10 })];
+  const plugins = [focusSeries({ pxThreshold: 10 })];
 
   return (
     <div class="container mx-auto max-w-6xl p-4">
@@ -90,8 +86,9 @@ export const MultiPlotPage: Component = () => {
         </a>
       </div>
       <p class="mb-4 text-gray-600">
-        This example demonstrates multiple synchronized charts using SolidUplot's plugin system
-        combined with uPlot's built-in cursor synchronization.
+        This example demonstrates multiple synchronized charts using SolidUplot's plugin bus and{" "}
+        <code>&lt;Tooltip&gt;</code> children, combined with uPlot's built-in cursor
+        synchronization.
       </p>
       <p class="mb-8 text-gray-600">
         All charts share the same plugin bus for focus series coordination and use uPlot's cursor
@@ -122,7 +119,9 @@ export const MultiPlotPage: Component = () => {
             cursor={{ sync: { key: syncKey } }}
             plugins={plugins}
             pluginBus={bus}
-          />
+          >
+            <Tooltip>{(cursor) => <SyncedTooltip idx={cursor().idx} />}</Tooltip>
+          </SolidUplot>
         </div>
 
         <div class="rounded-lg border border-gray-200 bg-white p-4">
@@ -147,7 +146,9 @@ export const MultiPlotPage: Component = () => {
             cursor={{ sync: { key: syncKey } }}
             plugins={plugins}
             pluginBus={bus}
-          />
+          >
+            <Tooltip>{(cursor) => <SyncedTooltip idx={cursor().idx} />}</Tooltip>
+          </SolidUplot>
         </div>
 
         <div class="rounded-lg border border-gray-200 bg-white p-4">
@@ -172,7 +173,9 @@ export const MultiPlotPage: Component = () => {
             cursor={{ sync: { key: syncKey } }}
             plugins={plugins}
             pluginBus={bus}
-          />
+          >
+            <Tooltip>{(cursor) => <SyncedTooltip idx={cursor().idx} />}</Tooltip>
+          </SolidUplot>
         </div>
 
         <div class="rounded-lg border border-gray-200 bg-white p-4">
@@ -197,7 +200,9 @@ export const MultiPlotPage: Component = () => {
             cursor={{ sync: { key: syncKey } }}
             plugins={plugins}
             pluginBus={bus}
-          />
+          >
+            <Tooltip>{(cursor) => <SyncedTooltip idx={cursor().idx} />}</Tooltip>
+          </SolidUplot>
         </div>
       </div>
 

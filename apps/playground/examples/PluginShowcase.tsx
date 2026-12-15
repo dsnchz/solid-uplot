@@ -1,24 +1,19 @@
-import { createPluginBus, SolidUplot } from "@dschz/solid-uplot";
-import {
-  focusSeries,
-  type FocusSeriesPluginMessageBus,
-  legend,
-  tooltip,
-} from "@dschz/solid-uplot/plugins";
-import type { CursorData, SeriesDatum } from "@dschz/solid-uplot/utils";
+import { createPluginBus, Legend, SolidUplot, Tooltip, useUplot } from "@dschz/solid-uplot";
+import { focusSeries, type FocusSeriesPluginMessageBus } from "@dschz/solid-uplot/plugins";
+import { getSeriesData } from "@dschz/solid-uplot/utils";
 import { type Component, For } from "solid-js";
 
 const bus = createPluginBus<FocusSeriesPluginMessageBus>();
 
-const CustomTooltip: Component<{ u: uPlot; cursor: CursorData; seriesData: SeriesDatum[] }> = (
-  props,
-) => {
+/** Tooltip content: the cursor index comes in, the chart comes from useUplot(). */
+const CustomTooltip: Component<{ readonly idx: number }> = (props) => {
+  const { u, data } = useUplot();
   return (
     <div class="rounded-lg border border-gray-200 bg-white p-2 shadow-lg">
-      <div class="mb-1 text-sm font-medium">X: {props.cursor.idx}</div>
-      <For each={props.seriesData}>
+      <div class="mb-1 text-sm font-medium">X: {props.idx}</div>
+      <For each={getSeriesData(u())}>
         {(series) => {
-          const value = () => props.u.data[series.seriesIdx]?.[props.cursor.idx];
+          const value = () => data()[series.seriesIdx]?.[props.idx];
           return (
             <div class="flex items-center gap-2">
               <div
@@ -36,10 +31,12 @@ const CustomTooltip: Component<{ u: uPlot; cursor: CursorData; seriesData: Serie
   );
 };
 
-const CustomLegend: Component<{ seriesData: SeriesDatum[] }> = (props) => {
+/** Legend content: reads the chart's series with useUplot(). */
+const CustomLegend: Component = () => {
+  const { u } = useUplot();
   return (
     <div class="flex items-center gap-4 rounded-md bg-white/90 px-3 py-2 text-sm backdrop-blur-sm">
-      <For each={props.seriesData}>
+      <For each={getSeriesData(u())}>
         {(series) => (
           <div class="flex items-center gap-2">
             <div
@@ -80,12 +77,13 @@ export const PluginShowcase: Component = () => {
           stroke: "#ff7f0e",
         },
       ]}
-      plugins={[
-        tooltip(CustomTooltip),
-        focusSeries({ pxThreshold: 5 }),
-        legend(CustomLegend, { placement: "top-left" }),
-      ]}
+      plugins={[focusSeries({ pxThreshold: 5 })]}
       pluginBus={bus}
-    />
+    >
+      <Tooltip>{(cursor) => <CustomTooltip idx={cursor().idx} />}</Tooltip>
+      <Legend>
+        <CustomLegend />
+      </Legend>
+    </SolidUplot>
   );
 };

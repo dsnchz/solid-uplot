@@ -1,27 +1,17 @@
-import { createPluginBus, SolidUplot } from "@dschz/solid-uplot";
-import {
-  focusSeries,
-  type FocusSeriesPluginMessageBus,
-  legend,
-  type LegendProps,
-  tooltip,
-  type TooltipProps,
-} from "@dschz/solid-uplot/plugins";
-import type { SeriesDatum } from "@dschz/solid-uplot/utils";
+import { createPluginBus, Legend, SolidUplot, Tooltip, useUplot } from "@dschz/solid-uplot";
+import { focusSeries, type FocusSeriesPluginMessageBus } from "@dschz/solid-uplot/plugins";
+import { getSeriesData, type SeriesDatum } from "@dschz/solid-uplot/utils";
 import { type Component, For } from "solid-js";
 
 const bus = createPluginBus<FocusSeriesPluginMessageBus>();
 
 /**
- * Simple legend component that displays all series with their colors and labels in a compact horizontal layout.
- * Automatically dims when the tooltip is visible by reading cursor data from the plugin bus.
+ * Legend content: every series with its color, in a compact row. It dims while the cursor is over
+ * a data point (and the tooltip shows), from the cursor state on the chart's bus.
  */
-const SimpleLegend: Component<LegendProps> = (props) => {
-  // Check if tooltip is visible by looking at cursor data from the bus
-  const isTooltipVisible = () => {
-    const cursorData = bus.data.cursor.state[props.u.root.id];
-    return cursorData?.visible ?? false;
-  };
+const SimpleLegend: Component = () => {
+  const { u, bus } = useUplot();
+  const isTooltipVisible = () => bus.data.cursor.state[u().root.id]?.visible ?? false;
 
   return (
     <div
@@ -30,7 +20,7 @@ const SimpleLegend: Component<LegendProps> = (props) => {
         opacity: isTooltipVisible() ? 0.6 : 1,
       }}
     >
-      <For each={props.seriesData}>
+      <For each={getSeriesData(u())}>
         {(series) => (
           <div class="flex items-center gap-1.5">
             <div
@@ -48,24 +38,13 @@ const SimpleLegend: Component<LegendProps> = (props) => {
 };
 
 /**
- * Custom tooltip component that demonstrates reactive integration with the plugin bus system.
- *
- * This component automatically receives the latest cursor data from the built-in cursor tracking and
- * focus series data from the focusSeries plugin via the TooltipProps interface. The plugins
- * continuously update the bus with position, data index, and focus information, which the
- * tooltip plugin then passes to this component.
- *
- * This creates a cohesive interactive experience where the tooltip emphasizes focused series
- * automatically without needing to access the plugin bus directly.
- *
- * @param props - Standard TooltipProps containing:
- *   - u: The uPlot instance for accessing chart data
- *   - cursor: Latest cursor data from the built-in cursor tracking (position, data index, etc.)
- *   - seriesData: Metadata about all series in the chart
- *   - focusedSeries: Optional focus series data from the focusSeries plugin
+ * Tooltip content that emphasizes the focused series. The cursor index comes in from
+ * `<Tooltip>`; the values come from the chart's `data()` and the focus from the focusSeries
+ * plugin's state on the chart's bus, both through useUplot().
  */
-const CustomTooltip: Component<TooltipProps> = (props) => {
-  const focusedSeries = () => props.focusedSeries?.targets || [];
+const CustomTooltip: Component<{ readonly idx: number }> = (props) => {
+  const { u, data, bus } = useUplot<FocusSeriesPluginMessageBus>();
+  const focusedSeries = () => bus.data.focusSeries?.targets ?? [];
 
   const isSeriesFocused = (series: SeriesDatum) => {
     return focusedSeries().some((target) => {
@@ -77,10 +56,10 @@ const CustomTooltip: Component<TooltipProps> = (props) => {
 
   return (
     <div class="rounded-lg border border-gray-200 bg-white p-2 shadow-lg">
-      <div class="mb-1 text-sm font-medium">X: {props.cursor.idx}</div>
-      <For each={props.seriesData}>
+      <div class="mb-1 text-sm font-medium">X: {props.idx}</div>
+      <For each={getSeriesData(u())}>
         {(series) => {
-          const value = () => props.u.data[series.seriesIdx]?.[props.cursor.idx];
+          const value = () => data()[series.seriesIdx]?.[props.idx];
           const isFocused = () => isSeriesFocused(series);
 
           return (
@@ -95,8 +74,6 @@ const CustomTooltip: Component<TooltipProps> = (props) => {
                 class="h-2 w-2 rounded-full transition-all duration-150"
                 style={{
                   "background-color": series.stroke as string,
-                  width: isFocused() ? "8px" : "8px",
-                  height: isFocused() ? "8px" : "8px",
                   "box-shadow": isFocused() ? `0 0 4px ${series.stroke}` : "none",
                 }}
               />
@@ -138,16 +115,16 @@ export const PluginsPage: Component = () => {
         </a>
       </div>
       <p class="mb-4 text-gray-600">
-        The library provides three out-of-the-box plugins: <strong>focusSeries</strong>,{" "}
-        <strong>tooltip</strong>, and <strong>legend</strong>. Cursor tracking is built into every
-        chart, so these plugins always have access to cursor data. This example demonstrates all
-        three plugins working together, powered by the plugin bus system, a cornerstone feature of
-        SolidUplot that integrates the power of Solid's reactivity system with uPlot.
+        The <strong>focusSeries</strong> plugin dims the series away from the cursor, and the{" "}
+        <code>&lt;Tooltip&gt;</code> and <code>&lt;Legend&gt;</code> children render the tooltip and
+        legend. Cursor tracking is built into every chart, so the plugin and the components all read
+        the same cursor state, through the plugin bus: a cornerstone of SolidUplot that brings
+        Solid's reactivity to uPlot.
       </p>
       <p class="mb-8 text-gray-600">
-        The plugin bus enables type-safe communication between plugins and external components,
-        allowing them to share data reactively and create seamless interactions across the entire
-        chart ecosystem.
+        The plugin bus enables type-safe communication between plugins, chart children and external
+        components: here the tooltip emphasizes whichever series the plugin focused, and the legend
+        dims while the tooltip shows.
       </p>
 
       <div class="rounded-lg border border-gray-200 bg-white p-4" style={{ height: "400px" }}>
@@ -212,13 +189,14 @@ export const PluginsPage: Component = () => {
               width: 2,
             },
           ]}
-          plugins={[
-            tooltip(CustomTooltip),
-            focusSeries({ pxThreshold: 15 }),
-            legend(SimpleLegend, { placement: "top-left" }),
-          ]}
+          plugins={[focusSeries({ pxThreshold: 15 })]}
           pluginBus={bus}
-        />
+        >
+          <Tooltip>{(cursor) => <CustomTooltip idx={cursor().idx} />}</Tooltip>
+          <Legend placement="top-left">
+            <SimpleLegend />
+          </Legend>
+        </SolidUplot>
       </div>
 
       <div class="mt-8 grid gap-8 md:grid-cols-2">
@@ -226,14 +204,15 @@ export const PluginsPage: Component = () => {
           <h2 class="mb-4 text-xl font-semibold">Built-in Cursor Tracking</h2>
           <p class="text-gray-600">
             Every chart tracks cursor position and interaction state automatically, providing cursor
-            data to plugins through the plugin bus.
+            data to plugins and chart children through the plugin bus.
           </p>
         </div>
 
         <div class="rounded-lg border border-gray-200 bg-white p-6">
-          <h2 class="mb-4 text-xl font-semibold">Tooltip Plugin</h2>
+          <h2 class="mb-4 text-xl font-semibold">&lt;Tooltip&gt;</h2>
           <p class="text-gray-600">
-            Renders custom tooltip component with automatic positioning and overflow handling.
+            Renders your tooltip content next to the cursor, flipped to stay in the viewport. The
+            content reads the chart with useUplot().
           </p>
         </div>
 
@@ -246,8 +225,10 @@ export const PluginsPage: Component = () => {
         </div>
 
         <div class="rounded-lg border border-gray-200 bg-white p-6">
-          <h2 class="mb-4 text-xl font-semibold">Legend Plugin</h2>
-          <p class="text-gray-600">Renders custom legend component over the chart canvas area.</p>
+          <h2 class="mb-4 text-xl font-semibold">&lt;Legend&gt;</h2>
+          <p class="text-gray-600">
+            Renders your legend content in a corner of the plotting area, never larger than it.
+          </p>
         </div>
       </div>
     </div>
