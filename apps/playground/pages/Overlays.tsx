@@ -121,9 +121,8 @@ const DeployButton: Component<{
         props.selected ? "bg-violet-600 text-white" : "bg-white text-violet-700",
         near(props.deploy.time) && "ring-4 ring-violet-300",
       ]}
+      // Clickable: pointer-events is all it takes (uPlot never drags from content over the plot).
       style={{ "pointer-events": "auto" }}
-      // uPlot starts a drag-to-zoom on mousedown; keep clicks on the marker
-      onMouseDown={(e) => e.stopPropagation()}
       onClick={() => props.onSelect()}
     >
       D

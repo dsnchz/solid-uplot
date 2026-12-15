@@ -24,6 +24,18 @@ export type UplotPositions = {
 };
 
 /**
+ * Where a chart's async inputs stand (its data, its size and its options):
+ * - `"loading"`: one of them has not produced a first value yet. While options load there is no
+ *   chart; while only the data loads, the chart is drawn empty.
+ * - `"updating"`: all have a value, and one is being refetched. The chart keeps showing the
+ *   previous values.
+ * - `"ready"`: nothing is pending. A chart whose inputs are all plain values is always ready.
+ * - `"error"`: an input was rejected, and a `<LoadingOverlay error>` is showing it (without one,
+ *   the rejection goes to the nearest `<Errored>` instead). The chart keeps its last good values.
+ */
+export type ChartStatus = "loading" | "updating" | "ready" | "error";
+
+/**
  * What `useUplot()` returns: the chart of the nearest `<SolidUplot>`, built to be destructured.
  * Every property is stable for the component's lifetime; what changes is what they read.
  */
@@ -51,21 +63,50 @@ export type UplotContext<T extends VoidStruct = VoidStruct> = {
    * and it follows a change of the `pluginBus` prop.
    */
   readonly bus: SolidUplotPluginBus<T>;
+  /**
+   * Where the chart's async inputs stand: `"loading"`, `"updating"` or `"ready"` (see
+   * {@link ChartStatus}). Available at once, like `bus`: it never waits for the chart.
+   */
+  readonly status: Accessor<ChartStatus>;
 };
 
 /** @internal */
 export const ChartContext = createContext<UplotContext>();
 
 /**
+ * What chart UI that must render before the chart exists needs, without waiting for it.
+ * @internal
+ */
+export type ChartInternals = {
+  /** The current instance, or `undefined` before it exists (and always on the server). */
+  readonly instance: Accessor<uPlot | undefined>;
+  /** The chart's container, `div.solid-uplot-chart`: a plain ref, defined once `mounted()`. */
+  readonly container: () => HTMLDivElement | undefined;
+  /** True in the browser once the component has mounted (after hydration, when hydrating). */
+  readonly mounted: Accessor<boolean>;
+  /** True while the options have no first (good) value yet, so no chart can be created. */
+  readonly optionsLoading: Accessor<boolean>;
+  /** Registers an error handler (call from onSettled): rejected inputs are shown, not thrown. */
+  readonly handleErrors: () => () => void;
+  /** The first rejected input's error, or `undefined`. */
+  readonly error: Accessor<unknown>;
+  /** Re-runs the rejected inputs. */
+  readonly retry: () => void;
+};
+
+/** @internal */
+export const ChartInternalsContext = createContext<ChartInternals>();
+
+/**
  * The chart of the nearest enclosing `<SolidUplot>`:
  *
  * ```tsx
- * const { u, data, pos, bus } = useUplot();
+ * const { u, data, pos, bus, status } = useUplot();
  * ```
  *
  * `u()`, `data()` and `pos` reads wait for the chart (Solid 2's async model): until uPlot exists,
  * and always on the server, the nearest `<Loading>` shows its fallback. `<SolidUplot>` has one
- * around its children, and `<Overlay>` has its own. `bus` never waits.
+ * around its children, and `<Overlay>` has its own. `bus` and `status` never wait.
  *
  * Children that never wait render immediately and on the server. A child that waits holds back
  * its siblings until the chart exists, unless it has its own `<Loading>` (or sits in an

@@ -9,6 +9,7 @@ export {
   type VLineProps,
 } from "./annotations.tsx";
 export {
+  type ChartStatus,
   Overlay,
   type OverlayProps,
   type UplotContext,
@@ -24,6 +25,7 @@ export {
 export type { CursorPluginMessage, CursorPluginMessageBus } from "./cursor.ts";
 export type { OnCursorMoveParams } from "./eventPlugins.ts";
 export { Legend, type LegendComponentProps } from "./Legend.tsx";
+export { LoadingOverlay, type LoadingOverlayProps } from "./LoadingOverlay.tsx";
 export {
   type ChildrenPlacement,
   type OnCreateMeta,
