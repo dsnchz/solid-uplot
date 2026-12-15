@@ -1,7 +1,7 @@
 import { captureArtifact } from "@solidjs/diagnostics";
 import { cleanup, render, waitFor } from "@solidjs/testing-library";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createMemo, createSignal, flush } from "solid-js";
+import { createEffect, createMemo, createSignal, Errored, flush, Show } from "solid-js";
 import type uPlot from "uplot";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
@@ -31,6 +31,7 @@ const createControlledSource = <T,>() => {
       return next.promise;
     },
     resolve: (index: number, value: T) => requests[index]!.resolve(value),
+    reject: (index: number, error: Error) => requests[index]!.reject(error),
     requested: () => requests.length,
   };
 };
@@ -579,5 +580,287 @@ describe("<LoadingOverlay>", () => {
     expect(el.style.pointerEvents).toBe("none");
     expect(el.style.display).toBe("flex"); // content centred by default
     expect(el.style.background).toBe("rgb(255, 255, 255)");
+  });
+});
+
+describe("<LoadingOverlay error>", () => {
+  /** Errors that reached an <Errored> around the chart (that replaced it). */
+  const withBoundary = (escaped: string[], children: () => JSX.Element) => (
+    <Errored
+      fallback={(error) => {
+        escaped.push(String(error()));
+        return <p>replaced</p>;
+      }}
+    >
+      {children()}
+    </Errored>
+  );
+
+  const ErrorView = (props: { readonly error: () => unknown; readonly retry: () => void }) => (
+    <button type="button" data-testid="retry" onClick={() => props.retry()}>
+      failed: {String((props.error() as Error).message)}
+    </button>
+  );
+
+  test("a failed refetch keeps the chart and its data; the error shows over it", async () => {
+    const { source, memo, refetch } = createRefetchable<uPlot.AlignedData>();
+    const escaped: string[] = [];
+    const created: uPlot[] = [];
+    const log: ChartStatus[] = [];
+    const Page = () => {
+      const data = memo();
+      return (
+        <SolidUplot series={SERIES} data={data()} onCreate={(u) => created.push(u)}>
+          <StatusLog log={log} />
+          <LoadingOverlay error={(error, retry) => <ErrorView error={error} retry={retry} />}>
+            <span>loading</span>
+          </LoadingOverlay>
+        </SolidUplot>
+      );
+    };
+    render(() => withBoundary(escaped, () => <Page />));
+    source.resolve(0, D1);
+    await waitFor(() => expect(created[0]?.data).toEqual(D1));
+
+    refetch();
+    source.reject(1, new Error("fetch failed"));
+    await waitFor(() => expect(text()).toBe("failed: fetch failed"));
+    expect(overlay()!.dataset["loadingOverlay"]).toBe("error");
+    expect(overlay()!.parentElement).toBe(created[0]!.over); // over the kept chart
+    expect(log.at(-1)).toBe("error");
+    expect(created).toHaveLength(1);
+    expect(created[0]!.data).toEqual(D1); // the last good data stays
+    expect(escaped).toEqual([]);
+
+    // The error content takes the pointer; the rest of the plotting area stays hoverable.
+    expect(overlay()!.style.pointerEvents).toBe("none");
+    expect(overlay()!.querySelector("button")!.parentElement!.style.pointerEvents).toBe("auto");
+  });
+
+  test("retry re-runs the failed fetch: `updating` meanwhile, then the new data", async () => {
+    const { source, memo, refetch } = createRefetchable<uPlot.AlignedData>();
+    const created: uPlot[] = [];
+    const Page = () => {
+      const data = memo();
+      return (
+        <SolidUplot series={SERIES} data={data()} onCreate={(u) => created.push(u)}>
+          <LoadingOverlay
+            updating={<span>updating</span>}
+            error={(error, retry) => <ErrorView error={error} retry={retry} />}
+          >
+            <span>loading</span>
+          </LoadingOverlay>
+        </SolidUplot>
+      );
+    };
+    const { getByTestId } = render(() => <Page />);
+    source.resolve(0, D1);
+    await waitFor(() => expect(created[0]?.data).toEqual(D1));
+    refetch();
+    source.reject(1, new Error("fetch failed"));
+    await waitFor(() => expect(text()).toBe("failed: fetch failed"));
+
+    getByTestId("retry").click();
+    await waitFor(() => expect(source.requested()).toBe(3));
+    await waitFor(() => expect(text()).toBe("updating"));
+    source.resolve(2, D2);
+    await waitFor(() => expect(overlay()).toBeNull());
+    expect(created[0]!.data).toEqual(D2);
+    expect(created).toHaveLength(1);
+  });
+
+  test("options from the failed response: a retry keeps the chart (and its zoom)", async () => {
+    type Response = { readonly labels: string[]; readonly data: uPlot.AlignedData };
+    const { source, memo, refetch } = createRefetchable<Response>();
+    const created: uPlot[] = [];
+    const Page = () => {
+      const res = memo();
+      return (
+        <SolidUplot
+          series={[{}, ...res().labels.map((label) => ({ label }))]}
+          data={res().data}
+          scales={{ x: { time: false } }}
+          onCreate={(u) => created.push(u)}
+        >
+          <LoadingOverlay error={(error, retry) => <ErrorView error={error} retry={retry} />}>
+            <span>loading</span>
+          </LoadingOverlay>
+        </SolidUplot>
+      );
+    };
+    const { getByTestId } = render(() => <Page />);
+    source.resolve(0, { labels: ["A"], data: D1 });
+    await waitFor(() => expect(created[0]?.data).toEqual(D1));
+    created[0]!.setScale("x", { min: 2, max: 3 });
+
+    refetch();
+    source.reject(1, new Error("fetch failed"));
+    await waitFor(() => expect(text()).toBe("failed: fetch failed"));
+    getByTestId("retry").click();
+    await waitFor(() => expect(source.requested()).toBe(3));
+    source.resolve(2, { labels: ["A"], data: D2 });
+    await waitFor(() => expect(created[0]!.data).toEqual(D2));
+    await waitFor(() => expect(overlay()).toBeNull());
+    await wait(20);
+    expect(created).toHaveLength(1);
+  });
+
+  test("an error handler mounted after async options loaded doesn't rebuild the chart", async () => {
+    const series = createControlledSource<uPlot.Series[]>();
+    const [withOverlay, setWithOverlay] = createSignal(false);
+    const created: uPlot[] = [];
+    const Page = () => {
+      const value = createMemo(() => series.request());
+      return (
+        <SolidUplot series={value()} data={D1} onCreate={(u) => created.push(u)}>
+          <Show when={withOverlay()}>
+            <LoadingOverlay error={(error, retry) => <ErrorView error={error} retry={retry} />}>
+              <span>loading</span>
+            </LoadingOverlay>
+          </Show>
+        </SolidUplot>
+      );
+    };
+    render(() => <Page />);
+    series.resolve(0, SERIES);
+    await waitFor(() => expect(created).toHaveLength(1));
+
+    setWithOverlay(true);
+    flush();
+    await wait(30);
+    expect(created).toHaveLength(1);
+    expect(created[0]!.root.isConnected).toBe(true);
+  });
+
+  test("an input change after an error refetches; the error gives way meanwhile", async () => {
+    const { source, memo, refetch } = createRefetchable<uPlot.AlignedData>();
+    let chart: uPlot | undefined;
+    const Page = () => {
+      const data = memo();
+      return (
+        <SolidUplot series={SERIES} data={data()} onCreate={(u) => (chart = u)}>
+          <LoadingOverlay
+            updating={<span>updating</span>}
+            error={(error, retry) => <ErrorView error={error} retry={retry} />}
+          >
+            <span>loading</span>
+          </LoadingOverlay>
+        </SolidUplot>
+      );
+    };
+    render(() => <Page />);
+    source.resolve(0, D1);
+    await waitFor(() => expect(chart?.data).toEqual(D1));
+    refetch();
+    source.reject(1, new Error("fetch failed"));
+    await waitFor(() => expect(text()).toBe("failed: fetch failed"));
+
+    refetch();
+    await waitFor(() => expect(text()).toBe("updating"));
+    source.resolve(2, D2);
+    await waitFor(() => expect(overlay()).toBeNull());
+    expect(chart!.data).toEqual(D2);
+  });
+
+  test("a failed first load: the error covers the empty chart's plotting area", async () => {
+    const source = createControlledSource<uPlot.AlignedData>();
+    const escaped: string[] = [];
+    let chart: uPlot | undefined;
+    const Page = () => {
+      const data = createMemo(() => source.request());
+      return (
+        <SolidUplot series={SERIES} data={data()} onCreate={(u) => (chart = u)}>
+          <LoadingOverlay error={(error, retry) => <ErrorView error={error} retry={retry} />}>
+            <span>loading</span>
+          </LoadingOverlay>
+        </SolidUplot>
+      );
+    };
+    const { getByTestId } = render(() => withBoundary(escaped, () => <Page />));
+    await waitFor(() => expect(text()).toBe("loading"));
+    source.reject(0, new Error("fetch failed"));
+    await waitFor(() => expect(text()).toBe("failed: fetch failed"));
+    expect(overlay()!.parentElement).toBe(chart!.over);
+    expect(escaped).toEqual([]);
+
+    getByTestId("retry").click();
+    await waitFor(() => expect(text()).toBe("loading")); // never loaded: loading, not updating
+    source.resolve(1, D1);
+    await waitFor(() => expect(overlay()).toBeNull());
+    expect(chart!.data).toEqual(D1);
+  });
+
+  test("failed options on the first load: no chart; the error covers the reserved box", async () => {
+    const series = createControlledSource<uPlot.Series[]>();
+    const created: uPlot[] = [];
+    const Page = () => {
+      const value = createMemo(() => series.request());
+      return (
+        <SolidUplot series={value()} data={D1} onCreate={(u) => created.push(u)}>
+          <LoadingOverlay error={(error, retry) => <ErrorView error={error} retry={retry} />}>
+            <span>loading</span>
+          </LoadingOverlay>
+        </SolidUplot>
+      );
+    };
+    const { container, getByTestId } = render(() => <Page />);
+    await waitFor(() => expect(text()).toBe("loading"));
+    series.reject(0, new Error("no series"));
+    await waitFor(() => expect(text()).toBe("failed: no series"));
+    expect(created).toHaveLength(0);
+    expect(overlay()!.parentElement).toBe(container.querySelector(".solid-uplot-chart"));
+
+    getByTestId("retry").click();
+    await waitFor(() => expect(series.requested()).toBe(2));
+    series.resolve(1, SERIES);
+    await waitFor(() => expect(created).toHaveLength(1));
+    await waitFor(() => expect(overlay()).toBeNull());
+  });
+
+  test("`delay` doesn't hold back an error", async () => {
+    const { source, memo, refetch } = createRefetchable<uPlot.AlignedData>();
+    let chart: uPlot | undefined;
+    const Page = () => {
+      const data = memo();
+      return (
+        <SolidUplot series={SERIES} data={data()} onCreate={(u) => (chart = u)}>
+          <LoadingOverlay
+            delay={1000}
+            error={(error, retry) => <ErrorView error={error} retry={retry} />}
+          >
+            <span>loading</span>
+          </LoadingOverlay>
+        </SolidUplot>
+      );
+    };
+    render(() => <Page />);
+    source.resolve(0, D1);
+    await waitFor(() => expect(chart?.data).toEqual(D1));
+    refetch();
+    source.reject(1, new Error("fetch failed"));
+    await waitFor(() => expect(text()).toBe("failed: fetch failed"), { timeout: 300 });
+  });
+
+  test("without `error`, a failed fetch still goes to <Errored>, as in 1.0", async () => {
+    const { source, memo, refetch } = createRefetchable<uPlot.AlignedData>();
+    const escaped: string[] = [];
+    let chart: uPlot | undefined;
+    const Page = () => {
+      const data = memo();
+      return (
+        <SolidUplot series={SERIES} data={data()} onCreate={(u) => (chart = u)}>
+          <LoadingOverlay>
+            <span>loading</span>
+          </LoadingOverlay>
+        </SolidUplot>
+      );
+    };
+    const { container } = render(() => withBoundary(escaped, () => <Page />));
+    source.resolve(0, D1);
+    await waitFor(() => expect(chart?.data).toEqual(D1));
+    refetch();
+    source.reject(1, new Error("fetch failed"));
+    await waitFor(() => expect(escaped).toEqual(["Error: fetch failed"]));
+    expect(container.querySelector(".solid-uplot")).toBeNull();
   });
 });

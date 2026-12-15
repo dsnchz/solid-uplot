@@ -283,6 +283,67 @@ describe("async props", () => {
     expect(artifact).toHaveNoDiagnostics({ allow: ["FALLBACK_FLASH"] });
   });
 
+  // Presentational props are async-safe too: defaults while pending, never a suspended chart.
+  test.each([
+    ["class", "fancy", (root: HTMLElement) => root.classList.contains("fancy")],
+    [
+      "style",
+      { color: "rgb(255, 0, 0)" },
+      (root: HTMLElement) => root.style.color === "rgb(255, 0, 0)",
+    ],
+    [
+      "childrenPlacement",
+      "bottom",
+      (root: HTMLElement) => root.style.flexDirection === "column-reverse",
+    ],
+  ] as const)(
+    "a pending %s neither suspends nor delays the chart",
+    async (prop, value, applied) => {
+      const source = createControlledSource<unknown>();
+      let chart: uPlot | undefined;
+      const Page = () => {
+        const pending = createMemo(() => source.request());
+        const props = Object.defineProperty({}, prop, { get: () => pending(), enumerable: true });
+        return <SolidUplot series={SERIES} data={D1} onCreate={(u) => (chart = u)} {...props} />;
+      };
+      const { container } = render(() => (
+        <Loading fallback={<p>outer fallback</p>}>
+          <Page />
+        </Loading>
+      ));
+      await waitFor(() => expect(chart).toBeDefined());
+      expect(container).not.toHaveTextContent("outer fallback");
+      const root = () => container.querySelector<HTMLElement>(".solid-uplot")!;
+      expect(applied(root())).toBe(false);
+
+      source.resolve(0, value);
+      await waitFor(() => expect(applied(root())).toBe(true));
+    },
+  );
+
+  // `id` is also a uPlot option (the chart's root id): like the other options, the chart waits
+  // for it. The wrapper doesn't: it renders at once with a generated id.
+  test("a pending id doesn't suspend; the chart is created with it once it lands", async () => {
+    const source = createControlledSource<string>();
+    let chart: uPlot | undefined;
+    const Page = () => {
+      const id = createMemo(() => source.request());
+      return <SolidUplot id={id()} series={SERIES} data={D1} onCreate={(u) => (chart = u)} />;
+    };
+    const { container } = render(() => (
+      <Loading fallback={<p>outer fallback</p>}>
+        <Page />
+      </Loading>
+    ));
+    await waitFor(() => expect(container.querySelector(".solid-uplot")).not.toBeNull());
+    expect(container).not.toHaveTextContent("outer fallback");
+    expect(chart).toBeUndefined();
+
+    source.resolve(0, "late");
+    await waitFor(() => expect(chart?.root.id).toBe("late"));
+    await waitFor(() => expect(container.querySelector(".solid-uplot")!.id).toBe("late-root"));
+  });
+
   // The value is read inside the props (a getter), as `data={data()}` is, never in `Page`.
   // With autoResize, only the size effect reads `width`; without it, the reserved size does too.
   test.each([

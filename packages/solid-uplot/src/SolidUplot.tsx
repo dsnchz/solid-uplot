@@ -2,6 +2,7 @@ import "uplot/dist/uPlot.min.css";
 
 import type { JSX } from "@solidjs/web";
 import {
+  affects,
   createEffect,
   createMemo,
   createSignal,
@@ -16,6 +17,7 @@ import {
   omit,
   onSettled,
   type ParentProps,
+  refresh,
   untrack,
 } from "solid-js";
 import uPlot from "uplot";
@@ -164,7 +166,7 @@ const ABSENT: unique symbol = Symbol("absent");
  * async prop that has not loaded yet reads as {@link ABSENT} instead of throwing
  * `NotReadyError`. Nothing in the component suspends: the chart works with or without a
  * `<Loading>` boundary, and a refetch keeps the previous value until the new one lands.
- * A rejected source still throws; see {@link escalate}.
+ * A rejected source still throws; see `settle` in the component.
  */
 const createGuard = <V,>(read: () => V, name: string, equals?: (a: V, b: V) => boolean) =>
   createMemo<V | typeof ABSENT>(read, {
@@ -204,14 +206,41 @@ const sameOption = (a: unknown, b: unknown): boolean => {
 const sameItems = (a: readonly unknown[], b: readonly unknown[]) =>
   a.length === b.length && a.every((v, i) => v === b[i]);
 
-/**
- * Error arm of the effects that read guarded props. Without one, Solid only logs an effect's
- * compute error (a rejected async prop) and skips the run; rethrowing sends it to the nearest
- * `<Errored>` boundary, as a rejected async read in JSX would.
- */
-const escalate = (error: unknown): never => {
-  throw error;
+type ChartConfig = {
+  readonly options: object;
+  readonly plugins: readonly unknown[];
+  readonly bus: unknown;
+  readonly onCursorMove: unknown;
+  readonly autoResize: boolean | undefined;
 };
+
+/**
+ * A new chart only when something changed: equal options re-derived from a refetched response
+ * keep the chart (and its zoom). The bus is compared by reference, never by content.
+ */
+const sameConfig = (a: ChartConfig, b: ChartConfig) =>
+  sameOption(a.options, b.options) &&
+  sameItems(a.plugins, b.plugins) &&
+  a.bus === b.bus &&
+  a.onCursorMove === b.onCursorMove &&
+  a.autoResize === b.autoResize;
+
+const skip = (): void => {};
+
+/**
+ * Reads a guard outside tracking, from an effect's apply phase: imperative code, not a
+ * computation. A rejected guard throws on read; its last good value stands in.
+ */
+const peek = <V,>(guard: () => V, fallback: () => V): V => {
+  try {
+    return untrack(guard);
+  } catch {
+    return untrack(fallback);
+  }
+};
+
+/** One input's state, ranked: a chart's status is its inputs' highest. */
+const STATUS_RANK: Record<ChartStatus, number> = { ready: 0, updating: 1, loading: 2, error: 3 };
 
 /**
  * A SolidJS wrapper component for uPlot charts with enhanced features
@@ -257,9 +286,10 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
   // The bus used when no `pluginBus` is passed, so plugins always have one.
   const ownBus = createPluginBus<T>();
 
+  const generatedId = createUniqueId();
   const _props = merge(
     {
-      id: createUniqueId(),
+      id: generatedId,
       childrenPlacement: "top" as ChildrenPlacement,
       width: DEFAULT_WIDTH,
       height: DEFAULT_HEIGHT,
@@ -308,14 +338,7 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
       autoResize: _props.autoResize,
     }),
     "config",
-    // A new chart only when something changed: equal options re-derived from a refetched
-    // response keep the chart (and its zoom). The bus is compared by reference, never by content.
-    (a, b) =>
-      sameOption(a.options, b.options) &&
-      sameItems(a.plugins, b.plugins) &&
-      a.bus === b.bus &&
-      a.onCursorMove === b.onCursorMove &&
-      a.autoResize === b.autoResize,
+    sameConfig,
   );
   const size = createGuard(() => ({ width: _props.width, height: _props.height }), "size");
   const update = createGuard(
@@ -323,9 +346,120 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
     "data",
   );
 
+  // The wrapper's own props: async-safe like the rest (defaults while pending).
+  const presentation = createGuard(
+    () => ({
+      id: _props.id,
+      class: _props.class,
+      style: _props.style,
+      childrenPlacement: _props.childrenPlacement,
+    }),
+    "presentation",
+  );
+
+  // `<LoadingOverlay error>`s mounted in this chart. While there is one ("handled"), a rejected
+  // input is shown by it and the chart stays; otherwise it goes to <Errored>, as in 1.0.
+  const [errorHandlers, setErrorHandlers] = createSignal(0, { name: "SolidUplot.errorHandlers" });
+  const handled = () => errorHandlers() > 0;
+  /** Error arm of the effects that read inputs: rethrown to <Errored> unless handled. */
+  const routeError = (reason: unknown) => {
+    if (untrack(errorHandlers) === 0) throw reason;
+  };
+
+  /**
+   * An input as markup and status() read it.
+   *
+   * Unhandled (no `<LoadingOverlay error>`): straight from the guard, as before.
+   *
+   * Handled: from a copy an effect keeps (last good value, error). A rejection makes every
+   * computation that reads the guard throw, and a computation can't reliably catch it (a source
+   * that fails after succeeding marks it errored without re-running it); an effect's error arm
+   * sees every one. So while errors are handled, markup and status() read the copy, which never
+   * throws, and follow the guard one flush late. Charts without the overlay don't pay that.
+   */
+  const settle = <V extends object>(guard: () => V | typeof ABSENT, name: string) => {
+    const [settled, setSettled] = createSignal<{ readonly value: V | typeof ABSENT }>(
+      { value: untrack(guard) },
+      { name: `SolidUplot.${name}.settled` },
+    );
+    const [error, setError] = createSignal<{ readonly reason: unknown } | undefined>(undefined, {
+      name: `SolidUplot.${name}.error`,
+    });
+    createEffect(
+      () => (handled() ? { value: guard() } : undefined),
+      {
+        effect: (next) => {
+          if (!next) return;
+          setSettled(next);
+          if (untrack(error)) setError(undefined);
+        },
+        error: (reason) => {
+          routeError(reason);
+          setError({ reason });
+        },
+      },
+      { name: `SolidUplot.${name}.settle` },
+    );
+    const value = () => (handled() ? settled().value : guard());
+    const state = (): ChartStatus => {
+      // latest(), not a plain read, unhandled: a memo that reads a refetching guard and
+      // isPending() becomes one more reader the refetch's frame waits on, which holds back the
+      // user's own isPending() UI under their <Loading> (the hand-written overlay test).
+      const absent = (handled() ? settled().value : latest(guard)) === ABSENT;
+      // Inline, never through a memo of its own: a memo derived from isPending is part of the
+      // held update, so its `true` would land only with the refetch (as `false`). It doesn't
+      // throw for a rejected guard.
+      if (isPending(guard)) return absent ? "loading" : "updating";
+      if (error()) return "error";
+      return absent ? "loading" : "ready";
+    };
+    // refresh() re-runs the failed source upstream of the guard (the user's memo). On its own it is
+    // a quiet re-ask; affects() makes it read as pending until it lands, so the error gives way to
+    // "loading" / "updating" meanwhile.
+    const retry = () => {
+      if (!untrack(error)) return;
+      affects(guard);
+      // The guards are memos (refreshable); typed as plain accessors here.
+      void refresh(guard as unknown as Parameters<typeof refresh>[0]).catch(skip);
+    };
+    // Brings the copy up to date. Called as errors become handled, in the same batch, so the switch
+    // from guard to copy never shows a stale copy (for options, that would rebuild the chart).
+    const sync = () => setSettled({ value: peek(guard, () => untrack(settled).value) });
+    return {
+      value,
+      sync,
+      error: () => error()?.reason,
+      failed: () => error() !== undefined,
+      state,
+      retry,
+    };
+  };
+
+  const inputs = {
+    config: settle(config, "config"),
+    size: settle(size, "size"),
+    update: settle(update, "data"),
+    presentation: settle(presentation, "presentation"),
+  };
+  const allInputs = Object.values(inputs);
+
+  // The options a chart is built from: the guard, or its settled copy while errors are handled.
+  // One memo with the options' equality, so neither switching between the two nor recovering
+  // from an error rebuilds the chart unless the options changed.
+  const chartConfig = createMemo(() => inputs.config.value(), {
+    name: "SolidUplot.chartConfig",
+    equals: (a, b) => a === b || (a !== ABSENT && b !== ABSENT && sameConfig(a, b)),
+  });
+
   const autoResize = () => {
-    const current = config();
+    const current = inputs.config.value();
     return current !== ABSENT && current.autoResize;
+  };
+  const look = () => {
+    const current = inputs.presentation.value();
+    return current === ABSENT
+      ? { id: generatedId, class: undefined, style: undefined, childrenPlacement: "top" }
+      : current;
   };
 
   // uPlot needs a connected container (it measures the DOM), so chart creation
@@ -364,24 +498,13 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
         ...args,
       )) as SolidUplotPluginBus<T>["setData"],
   };
-  // Where the async inputs stand: a guard reads ABSENT until its first value, and is pending
-  // while a refetch is in flight (it holds the previous value meanwhile).
-  //
-  // The ABSENT check reads through latest(): a plain read of a guard whose source is refetching
-  // makes this memo one more reader the refetch's frame waits on, which holds back the user's
-  // own isPending() UI under their <Loading> (the hand-written loading overlay test).
+  // Where the async inputs stand: the highest-ranked input state.
   const status = createMemo<ChartStatus>(
-    () => {
-      const inputs = latest(() => [config(), size(), update()]);
-      if (inputs.includes(ABSENT)) return "loading";
-      return isPending(() => {
-        config();
-        size();
-        update();
-      })
-        ? "updating"
-        : "ready";
-    },
+    () =>
+      allInputs.reduce<ChartStatus>((worst, input) => {
+        const state = input.state();
+        return STATUS_RANK[state] > STATUS_RANK[worst] ? state : worst;
+      }, "ready"),
     { name: "SolidUplot.status" },
   );
   const context: UplotContext = {
@@ -395,7 +518,18 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
     instance: () => chart()?.u,
     container: () => container as HTMLDivElement | undefined,
     mounted: ready,
-    optionsLoading: () => config() === ABSENT,
+    optionsLoading: () => inputs.config.value() === ABSENT,
+    // Called from onSettled (components may not write signals while they render); the release
+    // is deferred, since teardown may not write either.
+    handleErrors: () => {
+      for (const input of allInputs) input.sync();
+      setErrorHandlers((n) => n + 1);
+      return () => queueMicrotask(() => setErrorHandlers((n) => n - 1));
+    },
+    error: () => allInputs.find((input) => input.failed())?.error(),
+    retry: () => {
+      for (const input of allInputs) input.retry();
+    },
   };
 
   // What the live chart last received. The update effects skip values it already has —
@@ -417,11 +551,11 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
 
   createEffect(
     () => {
-      const current = config();
+      const current = chartConfig();
       return ready() && current !== ABSENT ? current : undefined;
     },
     {
-      error: escalate,
+      error: routeError,
       effect: (current) => {
         if (!current) return;
 
@@ -449,10 +583,10 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
           plugins.push(createCursorMovePlugin(current.onCursorMove));
         }
 
-        // Guards never throw, so these untracked reads are safe: a never-loaded value
-        // reads ABSENT and a refetching one keeps its previous value.
-        const sizeNow = untrack(size);
-        const updateNow = untrack(update);
+        // The current size and data: a never-loaded value reads ABSENT and a refetching one keeps
+        // its previous value. A rejected one throws on read; the last good value stands in.
+        const sizeNow = peek(size, inputs.size.value);
+        const updateNow = peek(update, inputs.update.value);
 
         const getInitialSize = () => {
           if (current.autoResize) {
@@ -508,7 +642,7 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
   createEffect(
     () => ({ current: chart(), next: size() }),
     {
-      error: escalate,
+      error: routeError,
       effect: ({ current, next }) => {
         if (!current || current.autoResize || next === ABSENT) return;
         if (next.width === appliedSize?.width && next.height === appliedSize?.height) return;
@@ -556,7 +690,7 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
   createEffect(
     () => ({ current: chart(), next: update() }),
     {
-      error: escalate,
+      error: routeError,
       effect: ({ current, next }) => {
         if (!current || next === ABSENT) return;
         if (next.data === appliedUpdate?.data && next.resetScales === appliedUpdate.resetScales) {
@@ -573,7 +707,7 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
   // markup) the container reserves the chart's size, so the page does not shift when it
   // mounts. Minimums, not sizes: uPlot's own title and legend add to the root's height.
   const reservedSize = () => {
-    const current = size();
+    const current = inputs.size.value();
     // Async width/height still loading: the chart is drawn at the defaults meanwhile.
     const { width, height } =
       current === ABSENT ? { width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT } : current;
@@ -584,19 +718,19 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
     <ChartContext value={context}>
       <ChartInternalsContext value={internals}>
         <div
-          id={`${_props.id}-root`}
+          id={`${look().id}-root`}
           ref={_props.ref}
-          class={["solid-uplot", _props.class]}
+          class={["solid-uplot", look().class]}
           style={{
             display: "flex",
-            "flex-direction": _props.childrenPlacement === "top" ? "column" : "column-reverse",
+            "flex-direction": look().childrenPlacement === "top" ? "column" : "column-reverse",
             // When autoResize is enabled, fill the parent container
             ...(autoResize() && {
               width: "100%",
               height: "100%",
               "min-width": "0",
             }),
-            ..._props.style,
+            ...look().style,
           }}
         >
           {/* The safety net for children reading the chart before it exists: without it their wait

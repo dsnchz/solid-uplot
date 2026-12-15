@@ -30,8 +30,10 @@ export type UplotPositions = {
  * - `"updating"`: all have a value, and one is being refetched. The chart keeps showing the
  *   previous values.
  * - `"ready"`: nothing is pending. A chart whose inputs are all plain values is always ready.
+ * - `"error"`: an input was rejected, and a `<LoadingOverlay error>` is showing it (without one,
+ *   the rejection goes to the nearest `<Errored>` instead). The chart keeps its last good values.
  */
-export type ChartStatus = "loading" | "updating" | "ready";
+export type ChartStatus = "loading" | "updating" | "ready" | "error";
 
 /**
  * What `useUplot()` returns: the chart of the nearest `<SolidUplot>`, built to be destructured.
@@ -82,8 +84,14 @@ export type ChartInternals = {
   readonly container: () => HTMLDivElement | undefined;
   /** True in the browser once the component has mounted (after hydration, when hydrating). */
   readonly mounted: Accessor<boolean>;
-  /** True while the options have no first value yet, so no chart can be created. */
+  /** True while the options have no first (good) value yet, so no chart can be created. */
   readonly optionsLoading: Accessor<boolean>;
+  /** Registers an error handler (call from onSettled): rejected inputs are shown, not thrown. */
+  readonly handleErrors: () => () => void;
+  /** The first rejected input's error, or `undefined`. */
+  readonly error: Accessor<unknown>;
+  /** Re-runs the rejected inputs. */
+  readonly retry: () => void;
 };
 
 /** @internal */
