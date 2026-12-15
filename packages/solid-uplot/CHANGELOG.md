@@ -1,5 +1,11 @@
 # @dschz/solid-uplot
 
+## 1.2.1
+
+### Patch Changes
+
+- 711acff: Docs: the README showcases `<LoadingOverlay>`: a Features entry, an async example in the Quick Start (loading, refetch and error states with retry), and the playground's Async Data page in the demo list.
+
 ## 1.2.0
 
 ### Minor Changes

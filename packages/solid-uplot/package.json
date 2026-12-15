@@ -1,6 +1,6 @@
 {
   "name": "@dschz/solid-uplot",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "SolidJS wrapper for uPlot — ultra-fast, tiny time-series & charting library",
   "keywords": [
     "analytics",
