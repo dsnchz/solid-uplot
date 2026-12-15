@@ -65,7 +65,7 @@ bun start
 The playground runs at `http://localhost:3000` and includes interactive demos for:
 
 - Chart UI as components: tooltip, legend, overlays and annotations (the **Overlays** page)
-- The `focusSeries` plugin on top of the built-in cursor tracking
+- The built-in plugins (focus series, plus the deprecated tooltip and legend plugins) on top of the built-in cursor tracking
 - Responsive and auto-resize chart patterns
 - Custom plugin development
 - External component integration via the plugin bus
@@ -119,21 +119,27 @@ import type {
 
 **Cursor tracking is built in.** Cursor position is the core primitive every chart plugin builds on, so `SolidUplot` installs it on every chart, ahead of all other plugins. Every plugin — built in or your own — can read `bus.data.cursor` (see [Built-in Cursor Tracking](#built-in-cursor-tracking)). There is no plugin to add; its message types (`CursorPluginMessage`, `CursorPluginMessageBus`) are exported from `@dschz/solid-uplot`.
 
-This export path provides the `focusSeries` plugin, which transmits which series are visually emphasized:
+This export path provides three plugins:
+
+- `focusSeries`: transmits which series are visually emphasized
+- `tooltip` (**deprecated**: use [`<Tooltip>`](#tooltip)): a custom JSX tooltip around the cursor
+- `legend` (**deprecated**: use [`<Legend>`](#legend)): a custom JSX legend over the plotting area
 
 ```tsx
-import { focusSeries } from "@dschz/solid-uplot/plugins";
+import { tooltip, legend, focusSeries } from "@dschz/solid-uplot/plugins";
 import type {
   FocusSeriesPluginMessage,
   FocusSeriesPluginMessageBus,
   FocusSeriesPluginOptions,
   SeriesFocusTarget,
-  TooltipCursorPlacement, // <Tooltip placement>
-  LegendPlacement, // <Legend placement>
+  TooltipProps,
+  TooltipPluginOptions,
+  TooltipCursorPlacement,
+  LegendProps,
+  LegendPluginOptions,
+  LegendPlacement,
 } from "@dschz/solid-uplot/plugins";
 ```
-
-Tooltips and legends are components, [`<Tooltip>`](#tooltip) and [`<Legend>`](#legend), not plugins. This path still exports the older `tooltip()` and `legend()` plugins, which are deprecated: see [Moving from `tooltip()` and `legend()` to components](#-moving-from-tooltip-and-legend-to-components).
 
 ### `@dschz/solid-uplot/utils`
 
@@ -589,6 +595,10 @@ const focusPlugin = focusSeries({
 });
 ```
 
+#### Tooltip and Legend Plugins (deprecated)
+
+`tooltip()` and `legend()` still work but are deprecated in favor of [`<Tooltip>`](#tooltip) and [`<Legend>`](#legend), which take the same options as props and are placed identically. See [Moving from `tooltip()` and `legend()` to components](#-moving-from-tooltip-and-legend-to-components).
+
 ### Plugin Bus Type Safety
 
 When you create a bus yourself (to share it), type it with the message types of the plugins that use it. The cursor state is always included, so it never needs to be listed:
@@ -869,10 +879,8 @@ type LegendComponentProps = {
   children: JSX.Element;
 };
 
-type TooltipCursorPlacement = "top-left" | "top-right" | "bottom-left" | "bottom-right";
-
 type TooltipComponentProps = {
-  placement?: TooltipCursorPlacement; // default: "top-left"
+  placement?: "top-left" | "top-right" | "bottom-left" | "bottom-right"; // default: "top-left"
   fixed?: boolean; // fixed positioning, for charts in dialogs/modals (default: false)
   onPositionCalculated?: (
     position: { left: number; top: number },
@@ -946,6 +954,56 @@ type FocusSeriesPluginOptions = {
   }) => boolean;
 };
 
+// Tooltip Plugin (deprecated: use <Tooltip>)
+const tooltip = (
+  Component: Component<TooltipProps>,
+  options?: TooltipPluginOptions,
+): UplotPluginFactory<FocusSeriesPluginMessageBus>;
+
+type TooltipCursorPlacement = "top-left" | "top-right" | "bottom-left" | "bottom-right";
+
+type TooltipPluginOptions = {
+  placement?: TooltipCursorPlacement; // default: "top-left"
+  fixed?: boolean; // fixed positioning, for charts in dialogs/modals (default: false)
+  onPositionCalculated?: (
+    position: { left: number; top: number },
+    placement: TooltipCursorPlacement,
+  ) => { left: number; top: number };
+  id?: string; // default: `${chartId}-tooltip`
+  class?: string;
+  style?: JSX.CSSProperties;
+  zIndex?: number; // default: 20
+};
+
+type TooltipProps = {
+  u: uPlot;
+  cursor: CursorData;
+  seriesData: SeriesDatum[];
+  focusedSeries?: FocusSeriesPluginMessage;
+};
+
+// Legend Plugin (deprecated: use <Legend>)
+const legend = (
+  Component: Component<LegendProps>,
+  options?: LegendPluginOptions,
+): UplotPluginFactory<FocusSeriesPluginMessageBus>;
+
+type LegendPlacement = "top-left" | "top-right";
+
+type LegendPluginOptions = {
+  placement?: LegendPlacement; // default: "top-left"
+  pxOffset?: number; // default: 8
+  id?: string; // default: `${chartId}-legend`
+  class?: string;
+  style?: JSX.CSSProperties;
+  zIndex?: number; // default: 10
+};
+
+type LegendProps = {
+  u: uPlot;
+  seriesData: SeriesDatum[];
+  bus: SolidUplotPluginBus<FocusSeriesPluginMessageBus>;
+};
 ```
 
 ## 📚 Examples
@@ -1271,10 +1329,8 @@ const bus = createPluginBus<CursorPluginMessageBus & FocusSeriesPluginMessageBus
   plugins={[cursor(), focusSeries(), tooltip(MyTooltip)]}
 />;
 
-// Now: no cursor(), a single chart needs no bus, and the tooltip is a child component
-<SolidUplot data={data} series={series} plugins={[focusSeries()]}>
-  <Tooltip>{(cursor) => <MyTooltip idx={cursor().idx} />}</Tooltip>
-</SolidUplot>;
+// 0.6.x and 1.0: no cursor(), and a single chart needs no bus
+<SolidUplot data={data} series={series} plugins={[focusSeries(), tooltip(MyTooltip)]} />;
 ```
 
 ## 🤖 Agent Cheatsheet
