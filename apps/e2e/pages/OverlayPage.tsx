@@ -23,6 +23,7 @@ const MARK_Y = 50;
  */
 export const OverlayPage: Component = () => {
   const [width, setWidth] = createSignal(600);
+  const [clicks, setClicks] = createSignal(0);
 
   return (
     <div style={{ padding: "40px" }}>
@@ -59,6 +60,17 @@ export const OverlayPage: Component = () => {
               }}
             />
           )}
+        </Overlay>
+        {/* Clickable overlay content: only pointer-events, no event handling for uPlot. */}
+        <Overlay>
+          <button
+            type="button"
+            data-testid="overlay-button"
+            style={{ position: "absolute", left: "20px", top: "20px", "pointer-events": "auto" }}
+            onClick={() => setClicks((n) => n + 1)}
+          >
+            clicked {clicks()}
+          </button>
         </Overlay>
       </SolidUplot>
     </div>

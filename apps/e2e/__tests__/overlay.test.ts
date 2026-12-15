@@ -66,3 +66,45 @@ test.describe("<Overlay>", () => {
     await expect.poll(async () => isRed((await probeNextFrame(page, "none")).pixel)).toBe(true);
   });
 });
+
+// uPlot starts a drag-to-zoom only from presses on the plotting area itself (its default cursor
+// bind handles a mousedown only when the target is the plotting layer), so clickable overlay
+// content needs nothing but `pointer-events: auto`. Pinned here: the docs rely on it.
+test.describe("clickable overlay content", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/test-overlay");
+    await page.waitForSelector('[data-testid="overlay-button"]');
+  });
+
+  const xRange = (page: Page) =>
+    page.evaluate(() => {
+      const x = window.__overlayChart!.scales["x"]!;
+      return [x.min, x.max];
+    });
+
+  const dragFrom = async (page: Page, x: number, y: number) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 150, y, { steps: 10 });
+    await page.mouse.up();
+  };
+
+  test("a press-and-drag that starts on it doesn't zoom; one from the plot does", async ({
+    page,
+  }) => {
+    const full = await xRange(page);
+    const button = (await page.getByTestId("overlay-button").boundingBox())!;
+    await dragFrom(page, button.x + button.width / 2, button.y + button.height / 2);
+    expect(await xRange(page)).toEqual(full);
+
+    const over = (await page.locator("#overlay-chart .u-over").boundingBox())!;
+    await dragFrom(page, over.x + 200, over.y + 200);
+    expect(await xRange(page)).not.toEqual(full);
+  });
+
+  test("it is clickable", async ({ page }) => {
+    await page.getByTestId("overlay-button").click();
+    await page.getByTestId("overlay-button").click();
+    await expect(page.getByTestId("overlay-button")).toHaveText("clicked 2");
+  });
+});

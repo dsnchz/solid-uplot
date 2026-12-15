@@ -244,7 +244,7 @@ const { u, data, pos, bus, status } = useUplot();
 | `data()`   | The chart's data (`u().data`)                                                                                                                              | Re-runs on every uPlot `setData`, including in-place updates that pass the same arrays. Not on cursor moves.                                                                                                              |
 | `pos`      | Data-to-pixel positions: `pos.x(value)`, `pos.y(value, scaleKey?)`, `pos.width`, `pos.height`, `pos.scale(key)` (CSS pixels relative to the plotting area) | Re-run on zoom and resize. Not on cursor moves.                                                                                                                                                                           |
 | `bus`      | The plugin bus: cursor state, focus, your plugins' messages                                                                                                | A reactive store, updated field by field.                                                                                                                                                                                 |
-| `status()` | Where the chart's async inputs stand: `"loading"`, `"updating"` or `"ready"` (see [Loading overlay](#loading-overlay))                                     | Re-runs when that changes. Never waits.                                                                                                                                                                                   |
+| `status()` | Where the chart's async inputs stand: `"loading"`, `"updating"`, `"error"` or `"ready"` (see [Loading overlay](#loading-overlay))                          | Re-runs when that changes. Never waits.                                                                                                                                                                                   |
 
 Destructure once: every property stays correct for the component's lifetime, including when the chart is recreated. `useUplot()` works anywhere inside `<SolidUplot>` and throws outside it.
 
@@ -457,7 +457,7 @@ import { Overlay, SolidUplot } from "@dschz/solid-uplot";
 ```
 
 - The layer covers exactly the plotting area and clips to it. `layer="under"` draws behind the series.
-- It ignores the pointer. Give an element `pointer-events: auto` to make it clickable; uPlot starts a drag-to-zoom on `mousedown`, so stop that event's propagation on clickable elements (`onMouseDown={(e) => e.stopPropagation()}`).
+- It ignores the pointer. Give an element `pointer-events: auto` to make it clickable. Pressing or dragging on it never starts uPlot's drag-to-zoom: uPlot only starts one from the plotting area itself.
 - Set styles as objects (`style={{ left: ... }}`), not strings: a string rewrites the element's whole style on every zoom.
 
 ## ⏳ Async Data
@@ -476,9 +476,10 @@ const data = createMemo(() => fetchSeries(range())); // returns a Promise
 - A refetch keeps the previous data on screen until the new data arrives. [`<LoadingOverlay>`](#loading-overlay) shows the wait on the chart.
 - Async chart options (`series`, `axes`, `scales`, ...) delay chart creation until they have all loaded; async `width` / `height` use their defaults (and reserve that size) until they load.
 - A refetch of the options builds a new chart only when they changed. Options re-derived from a refetched response (`series={toSeries(res())}`) compare by content, functions by reference, so an unchanged result keeps the chart and its zoom.
+- `class`, `style`, `id` and `childrenPlacement` can be async too: the wrapper renders with its defaults (a generated id, placement `"top"`) until they land. `id` is also a uPlot option, so the chart waits for it like the other options.
 - The chart never suspends a surrounding `<Loading>`. To replace the whole chart with a placeholder until the first data instead, read the value under your own boundary: `<Loading fallback={<Spinner />}><Show when={data()}>{(d) => <SolidUplot data={d()} />}</Show></Loading>`.
 - Don't gate the chart on `isPending` (`<Show when={!isPending(() => data())}>`): that unmounts it on every refetch and builds a new chart when the data lands. Show an "updating" indicator next to the chart instead.
-- A rejected async prop (first load or refetch) throws to the nearest `<Errored>`, which replaces the chart with its fallback; `reset()` retries the failed source and brings the chart back with the new data. With no `<Errored>` boundary, Solid halts the app, as it does for any unhandled error, so wrap charts that take async props in one: `<Errored fallback={(err, reset) => <button onClick={reset}>Retry</button>}><SolidUplot data={data()} /></Errored>`.
+- A rejected async prop (first load or refetch) throws to the nearest `<Errored>`, which replaces the chart with its fallback, unless a [`<LoadingOverlay error>`](#loading-overlay) shows it on the chart instead; `reset()` retries the failed source and brings the chart back with the new data. With no `<Errored>` boundary, Solid halts the app, as it does for any unhandled error, so wrap charts that take async props in one: `<Errored fallback={(err, reset) => <button onClick={reset}>Retry</button>}><SolidUplot data={data()} /></Errored>`.
 
 ### Loading overlay
 
@@ -491,7 +492,11 @@ import { LoadingOverlay, SolidUplot } from "@dschz/solid-uplot";
 const data = createMemo(() => fetchSeries(range()));
 
 <SolidUplot series={series} data={data()}>
-  <LoadingOverlay updating={<UpdatingBadge />} delay={200}>
+  <LoadingOverlay
+    updating={<UpdatingBadge />}
+    error={(err, retry) => <ErrorCard message={String(err())} onRetry={retry} />}
+    delay={200}
+  >
     <Spinner />
   </LoadingOverlay>
 </SolidUplot>;
@@ -500,12 +505,14 @@ const data = createMemo(() => fetchSeries(range()));
 - **What it watches:** `data`, `width` / `height` and the options (`series`, `axes`, ...), together. On the first load it shows its children; during a refetch it shows `updating` (or the children, when `updating` is omitted; `updating={null}` shows nothing). The chart keeps showing the previous values meanwhile.
 - **Where:** over the plotting area once the chart exists, so the axes stay visible. While options are still loading there is no chart yet, and it covers the chart's reserved box.
 - **`delay`** (ms, default `0`): a wait shorter than this shows nothing, so a fast fetch doesn't flash. The clock starts when something becomes pending and stops when everything has landed; a second input becoming pending meanwhile doesn't restart it. 150–200 ms suits polling dashboards.
-- **Cost:** it renders only while something is pending. A chart whose props are plain values never shows it and starts no timer.
+- **`error`:** a function of the error and a `retry`. Passing it makes the chart handle its inputs' failures: a rejected fetch no longer goes to `<Errored>` (which replaces the chart). The chart keeps its last good data (or, when the first load failed, its empty plot or reserved box) and the error shows over it at once, ignoring `delay`. `retry()` re-runs only the inputs that failed; while it runs, or after any input changes, the error gives way to the loading or updating content. The error content takes the pointer, so a retry button just works; the rest of the chart stays hoverable. Without `error`, failures go to `<Errored>` as before.
+- **Cost:** it renders only while something is pending (or failed). A chart whose props are plain values never shows it and starts no timer.
 - Content is centred by default; `class` and `style` restyle the box (`pointer-events: auto` to block the chart while it shows). It renders in the browser only.
+- **Dev diagnostics:** with `error`, the chart keeps a copy of each input (effects keep it, since only an effect can catch every failure), so Solid's dev diagnostics report `EFFECT_RELAY_TEAR` for those copies. It is deliberate and costs one microtask of lag; charts without `error` read their inputs directly.
 - Its content can read the chart with `useUplot()`. `status()` and `bus` are always available; `u()`, `data()` and `pos` wait while options load (inside the overlay, without holding back other children).
 - Streams (a memo returning an async iterable) show it until their first value only: waiting for the next item is not a refetch.
 
-For anything else, read the same state yourself: `useUplot().status()` is `"loading"` (an input has no first value yet), `"updating"` (one is being refetched) or `"ready"`.
+For anything else, read the same state yourself: `useUplot().status()` is `"loading"` (an input has no first value yet), `"updating"` (one is being refetched), `"error"` (one failed and a `<LoadingOverlay error>` is showing it) or `"ready"`.
 
 ```tsx
 const Title = () => {
@@ -878,7 +885,7 @@ type UplotContext<T> = {
 };
 
 // Where the chart's async inputs (data, width/height, options) stand
-type ChartStatus = "loading" | "updating" | "ready";
+type ChartStatus = "loading" | "updating" | "ready" | "error";
 
 type UplotPositions = {
   x: (value: number) => number; // CSS px from the plotting area's left edge
@@ -945,6 +952,8 @@ type LegendComponentProps = {
 type LoadingOverlayProps = {
   updating?: JSX.Element; // shown during refetches; default: children; null shows nothing
   delay?: number; // ms a wait must last before anything shows, default: 0
+  // shown when an input fails; passing it keeps the chart instead of throwing to <Errored>
+  error?: (error: Accessor<unknown>, retry: () => void) => JSX.Element;
   class?: string;
   style?: JSX.CSSProperties;
   children?: JSX.Element; // shown on the first load (and refetches, without `updating`)

@@ -113,12 +113,13 @@ const data = createMemo(() => fetchSeries(range())); // returns a Promise
   it on every refetch and builds a new chart when the data lands. Render the "updating" indicator
   next to the chart instead.
 - A rejected async prop (first load or refetch) throws to the nearest `<Errored>`, which replaces
-  the chart with its fallback; `reset()` retries the failed source and brings the chart back with
+  the chart with its fallback (unless a `<LoadingOverlay error>` handles it, below); `reset()` retries the failed source and brings the chart back with
   the new data. With no `<Errored>` boundary, Solid halts the app, as for any unhandled error:
   wrap charts that take async props in `<Errored>`.
-- Presentational props rendered as JSX (`class`, `style`, `children`) follow normal Solid rules:
-  a pending value there suspends to the nearest `<Loading>`.
-- `<LoadingOverlay updating? delay? class? style?>children</LoadingOverlay>` (inside the chart):
+- `class`, `style`, `id`, `childrenPlacement` may be async too: defaults (generated id, "top")
+  until they land; nothing suspends. `id` is also a uPlot option: the chart waits for it.
+  `children` follow normal Solid rules.
+- `<LoadingOverlay updating? error? delay? class? style?>children</LoadingOverlay>` (in the chart):
   watches the chart's own async inputs (`data`, `width`/`height`, options) together; nothing to
   pass. First load: shows `children`. Refetch: shows `updating` (default: `children`;
   `updating={null}`: nothing) while the previous values stay drawn. Over the plotting area once
@@ -128,8 +129,17 @@ const data = createMemo(() => fetchSeries(range())); // returns a Promise
   with plain props it renders nothing and starts no timer. Browser only. Content may call
   `useUplot()`; `u()`/`data()`/`pos` wait inside it while options load. Streams (async
   iterables) are not "updating" between items.
+  `error={(err, retry) => ...}`: passing it makes the chart handle its inputs' rejections
+  instead of throwing them to `<Errored>`: the chart keeps its last good values (or its empty
+  plot / reserved box after a failed first load) and the error shows over it at once (no
+  delay). `retry()` re-runs the failed inputs (shown as loading/updating meanwhile); an input
+  change also clears it. The error content takes the pointer; the chart stays hoverable.
+  Without `error`, rejections go to `<Errored>` (1.0 behavior). With it, Solid dev diagnostics
+  report EFFECT_RELAY_TEAR for the chart's input copies (deliberate: only an effect catches every
+  rejection).
 - `useUplot().status()`: `"loading"` (an input has no first value) | `"updating"` (a refetch is
-  in flight) | `"ready"`. Never waits. `<LoadingOverlay>` is built on it.
+  in flight) | `"error"` (handled by a `<LoadingOverlay error>`) | `"ready"`. Never waits.
+  `<LoadingOverlay>` is built on it.
 
 ## Chart UI components
 
@@ -179,9 +189,9 @@ const Value = (props: { idx: number }) => {
   default), `<Marker x y scale?>` (children centred on the point). All take `layer` (`"over"` /
   `"under"`), `class`, `style`, children.
 - `<Overlay layer?>`: the plotting-area layer the annotations use; children are
-  `{(pos) => ...}` or plain JSX. `pointer-events: none`; clickable elements need
-  `pointer-events: auto` and `onMouseDown={(e) => e.stopPropagation()}` (uPlot drag-zooms on
-  mousedown). Use object styles, not strings.
+  `{(pos) => ...}` or plain JSX. `pointer-events: none`; clickable elements need only
+  `pointer-events: auto` (uPlot starts a drag-to-zoom only from presses on the plotting area
+  itself, never on content over it). Use object styles, not strings.
 
 ## Plugin bus and built-in cursor tracking
 
