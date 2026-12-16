@@ -1,4 +1,10 @@
-import { createPluginBus, Legend, SolidUplot, Tooltip, useUplot } from "@dschz/solid-uplot";
+import {
+  createPluginBus,
+  LegendOverlay,
+  SolidUplot,
+  TooltipOverlay,
+  useUplot,
+} from "@dschz/solid-uplot";
 import { focusSeries, type FocusSeriesPluginMessageBus } from "@dschz/solid-uplot/plugins";
 import { getSeriesData } from "@dschz/solid-uplot/utils";
 import { type Component, For } from "solid-js";
@@ -56,11 +62,11 @@ const DetailedLegend: Component = () => {
 
 /**
  * Minimal legend that stays out of the way during chart interactions: it dims while the cursor is
- * over a data point (and the tooltip shows), from the cursor state on the chart's bus.
+ * over a data point (and the tooltip shows), from the chart's cursor.
  */
 const MinimalLegend: Component = () => {
-  const { u, bus } = useUplot();
-  const isTooltipVisible = () => Boolean(bus.data.cursor.state[u().root.id]);
+  const { u, cursor } = useUplot();
+  const isTooltipVisible = () => cursor() != null;
 
   return (
     <div
@@ -157,9 +163,9 @@ export const LegendShowcasePage: Component = () => {
       </div>
 
       <p class="mb-8 text-gray-600">
-        <code>&lt;Legend&gt;</code> renders your own legend content in a corner of the plotting
-        area. This page demonstrates different legend styles that work harmoniously with chart
-        interactions without interfering with data exploration.
+        <code>&lt;LegendOverlay&gt;</code> renders your own legend content in a corner of the
+        plotting area. This page demonstrates different legend styles that work harmoniously with
+        chart interactions without interfering with data exploration.
       </p>
 
       <div class="space-y-12">
@@ -179,10 +185,10 @@ export const LegendShowcasePage: Component = () => {
               plugins={[focusSeries({ pxThreshold: 15 })]}
               pluginBus={bus}
             >
-              <Tooltip>{(cursor) => <SimpleTooltip idx={cursor().idx} />}</Tooltip>
-              <Legend placement="top-left">
+              <TooltipOverlay>{(cursor) => <SimpleTooltip idx={cursor().idx} />}</TooltipOverlay>
+              <LegendOverlay placement="top-left">
                 <CompactLegend />
-              </Legend>
+              </LegendOverlay>
             </SolidUplot>
           </div>
         </section>
@@ -203,10 +209,10 @@ export const LegendShowcasePage: Component = () => {
               plugins={[focusSeries({ pxThreshold: 15 })]}
               pluginBus={bus}
             >
-              <Tooltip>{(cursor) => <SimpleTooltip idx={cursor().idx} />}</Tooltip>
-              <Legend placement="top-right">
+              <TooltipOverlay>{(cursor) => <SimpleTooltip idx={cursor().idx} />}</TooltipOverlay>
+              <LegendOverlay placement="top-right">
                 <DetailedLegend />
-              </Legend>
+              </LegendOverlay>
             </SolidUplot>
           </div>
         </section>
@@ -228,17 +234,17 @@ export const LegendShowcasePage: Component = () => {
               plugins={[focusSeries({ pxThreshold: 15 })]}
               pluginBus={bus}
             >
-              <Tooltip>{(cursor) => <SimpleTooltip idx={cursor().idx} />}</Tooltip>
-              <Legend placement="top-left">
+              <TooltipOverlay>{(cursor) => <SimpleTooltip idx={cursor().idx} />}</TooltipOverlay>
+              <LegendOverlay placement="top-left">
                 <MinimalLegend />
-              </Legend>
+              </LegendOverlay>
             </SolidUplot>
           </div>
         </section>
       </div>
 
       <div class="mt-12 rounded-lg border border-blue-200 bg-blue-50 p-6">
-        <h3 class="mb-2 text-lg font-semibold text-blue-900">&lt;Legend&gt; Features</h3>
+        <h3 class="mb-2 text-lg font-semibold text-blue-900">&lt;LegendOverlay&gt; Features</h3>
         <ul class="space-y-2 text-blue-800">
           <li class="flex items-start gap-2">
             <span class="mt-1 text-blue-600">•</span>

@@ -1,4 +1,4 @@
-import { createPluginBus, SolidUplot, Tooltip } from "@dschz/solid-uplot";
+import { createPluginBus, SolidUplot, TooltipOverlay } from "@dschz/solid-uplot";
 import { focusSeries, type FocusSeriesPluginMessageBus } from "@dschz/solid-uplot/plugins";
 import { createSignal, onSettled } from "solid-js";
 import uPlot from "uplot";
@@ -153,9 +153,9 @@ export const Streaming = () => {
             pluginBus={pluginBus}
             plugins={plugins}
           >
-            <Tooltip>
+            <TooltipOverlay>
               {(cursor) => <TooltipContent idx={cursor().idx} xValue={cursor().xValue} />}
-            </Tooltip>
+            </TooltipOverlay>
           </SolidUplot>
         </div>
       </div>

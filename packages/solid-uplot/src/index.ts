@@ -24,7 +24,12 @@ export {
 } from "./createPluginBus.ts";
 export type { CursorPluginMessage, CursorPluginMessageBus } from "./cursor.ts";
 export type { OnCursorMoveParams } from "./eventPlugins.ts";
-export { Legend, type LegendComponentProps } from "./Legend.tsx";
+export {
+  Legend,
+  type LegendComponentProps,
+  LegendOverlay,
+  type LegendOverlayProps,
+} from "./LegendOverlay.tsx";
 export { LoadingOverlay, type LoadingOverlayProps } from "./LoadingOverlay.tsx";
 export {
   type ChildrenPlacement,
@@ -34,4 +39,9 @@ export {
   type SolidUplotPlugin,
   type SolidUplotProps,
 } from "./SolidUplot.tsx";
-export { Tooltip, type TooltipComponentProps } from "./Tooltip.tsx";
+export {
+  Tooltip,
+  type TooltipComponentProps,
+  TooltipOverlay,
+  type TooltipOverlayProps,
+} from "./TooltipOverlay.tsx";

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { Overlay, useUplot } from "../chart.tsx";
 import { createPluginBus, type SolidUplotPluginBus } from "../createPluginBus.ts";
 import { SolidUplot } from "../SolidUplot.tsx";
+import { TooltipOverlay } from "../TooltipOverlay.tsx";
 
 const DATA: uPlot.AlignedData = [
   [0, 1, 2],
@@ -343,5 +344,143 @@ describe("useUplot(): destructured once, correct for the component's lifetime", 
     setScales({ x: { time: false, auto: false, range: [0, 10] } }); // recreates the chart
     await waitFor(() => expect(created).toHaveLength(2));
     await waitFor(() => expect(seen.at(-1)).toBe(created[1]));
+  });
+});
+
+describe("useUplot().cursor(): this chart's cursor", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  // x values differ from the indices, so a reader showing the wrong field is caught.
+  const XDATA: uPlot.AlignedData = [
+    [10, 20, 30],
+    [1, 2, 3],
+  ];
+
+  const hover = async (u: uPlot, x: number) => {
+    u.over.dispatchEvent(new MouseEvent("pointerenter"));
+    u.over.dispatchEvent(new MouseEvent("mouseenter"));
+    u.over.dispatchEvent(
+      new MouseEvent("mousemove", { bubbles: true, clientX: u.valToPos(x, "x"), clientY: 50 }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+
+  const leave = async (u: uPlot) => {
+    u.over.dispatchEvent(new MouseEvent("pointerleave"));
+    u.over.dispatchEvent(new MouseEvent("mouseleave"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+
+  const CursorReader = (props: { readonly testId: string }) => {
+    const { cursor } = useUplot();
+    const shown = () => {
+      const current = cursor();
+      return current ? `${current.idx}@${current.xValue}` : "none";
+    };
+    return <span data-testid={props.testId}>{shown()}</span>;
+  };
+
+  test("is the data point under the pointer, and undefined off it", async () => {
+    let u!: uPlot;
+    render(() => (
+      <SolidUplot
+        width={400}
+        height={200}
+        data={XDATA}
+        series={SERIES}
+        scales={{ x: { time: false } }}
+        onCreate={(c) => (u = c)}
+      >
+        <CursorReader testId="cursor" />
+      </SolidUplot>
+    ));
+    await waitFor(() => expect(text("cursor")).toBe("none"));
+
+    await hover(u, 20);
+    expect(text("cursor")).toBe("1@20");
+
+    await hover(u, 30);
+    expect(text("cursor")).toBe("2@30");
+
+    await leave(u);
+    expect(text("cursor")).toBe("none");
+  });
+
+  test("charts sharing a bus each see only their own cursor", async () => {
+    const bus = createPluginBus();
+    const charts: { a?: uPlot; b?: uPlot } = {};
+    const Chart = (props: { readonly id: "a" | "b" }) => (
+      <SolidUplot
+        id={props.id}
+        width={400}
+        height={200}
+        data={XDATA}
+        series={SERIES}
+        scales={{ x: { time: false } }}
+        pluginBus={bus}
+        onCreate={(c) => (charts[props.id] = c)}
+      >
+        <CursorReader testId={`cursor-${props.id}`} />
+      </SolidUplot>
+    );
+    render(() => (
+      <>
+        <Chart id="a" />
+        <Chart id="b" />
+      </>
+    ));
+    await waitFor(() => expect(text("cursor-b")).toBe("none"));
+
+    await hover(charts.a!, 30);
+    expect(text("cursor-a")).toBe("2@30");
+    expect(text("cursor-b")).toBe("none");
+
+    await leave(charts.a!);
+    await hover(charts.b!, 10);
+    expect(text("cursor-a")).toBe("none");
+    expect(text("cursor-b")).toBe("0@10");
+  });
+
+  test("tooltip content can read it without props, through show and hide", async () => {
+    let u!: uPlot;
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent) => errors.push(event.error);
+    window.addEventListener("error", onError);
+    const Tip = () => {
+      const { cursor, data } = useUplot();
+      return <span data-testid="tip">{data()[1]![cursor()!.idx]}</span>;
+    };
+    try {
+      render(() => (
+        <SolidUplot
+          width={400}
+          height={200}
+          data={XDATA}
+          series={SERIES}
+          scales={{ x: { time: false } }}
+          onCreate={(c) => (u = c)}
+        >
+          <TooltipOverlay>
+            <Tip />
+          </TooltipOverlay>
+        </SolidUplot>
+      ));
+      await waitFor(() => expect(u).toBeDefined());
+
+      await hover(u, 20);
+      expect(text("tip")).toBe("2");
+      await hover(u, 30);
+      expect(text("tip")).toBe("3");
+
+      await leave(u);
+      expect(text("tip")).toBeNull();
+      await hover(u, 10);
+      expect(text("tip")).toBe("1");
+      expect(errors).toEqual([]);
+    } finally {
+      window.removeEventListener("error", onError);
+    }
   });
 });

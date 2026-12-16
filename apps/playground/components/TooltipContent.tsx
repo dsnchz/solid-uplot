@@ -3,7 +3,7 @@ import { getSeriesData } from "@dschz/solid-uplot/utils";
 import { For, Show } from "solid-js";
 
 /**
- * Content for `<Tooltip>`: the cursor's index and x value come in, the chart comes from
+ * Content for `<TooltipOverlay>`: the cursor's index and x value come in, the chart comes from
  * useUplot(). `data()` re-runs on every data update, so values follow streaming data under a
  * still cursor.
  */

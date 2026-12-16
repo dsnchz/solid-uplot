@@ -1,4 +1,4 @@
-import { createPluginBus, SolidUplot, Tooltip, useUplot } from "@dschz/solid-uplot";
+import { createPluginBus, SolidUplot, TooltipOverlay, useUplot } from "@dschz/solid-uplot";
 import { focusSeries, type FocusSeriesPluginMessageBus } from "@dschz/solid-uplot/plugins";
 import { getSeriesData, type SeriesDatum } from "@dschz/solid-uplot/utils";
 import { type Component, For } from "solid-js";
@@ -6,7 +6,7 @@ import { type Component, For } from "solid-js";
 const bus = createPluginBus<FocusSeriesPluginMessageBus>();
 
 /**
- * Tooltip content shared by all synchronized charts. Each chart's `<Tooltip>` passes its own
+ * Tooltip content shared by all synchronized charts. Each chart's `<TooltipOverlay>` passes its own
  * cursor index; the focus comes from the bus the charts share, so every tooltip emphasizes the
  * series focused on whichever chart the pointer is over.
  */
@@ -87,7 +87,7 @@ export const MultiPlotPage: Component = () => {
       </div>
       <p class="mb-4 text-gray-600">
         This example demonstrates multiple synchronized charts using SolidUplot's plugin bus and{" "}
-        <code>&lt;Tooltip&gt;</code> children, combined with uPlot's built-in cursor
+        <code>&lt;TooltipOverlay&gt;</code> children, combined with uPlot's built-in cursor
         synchronization.
       </p>
       <p class="mb-8 text-gray-600">
@@ -120,7 +120,7 @@ export const MultiPlotPage: Component = () => {
             plugins={plugins}
             pluginBus={bus}
           >
-            <Tooltip>{(cursor) => <SyncedTooltip idx={cursor().idx} />}</Tooltip>
+            <TooltipOverlay>{(cursor) => <SyncedTooltip idx={cursor().idx} />}</TooltipOverlay>
           </SolidUplot>
         </div>
 
@@ -147,7 +147,7 @@ export const MultiPlotPage: Component = () => {
             plugins={plugins}
             pluginBus={bus}
           >
-            <Tooltip>{(cursor) => <SyncedTooltip idx={cursor().idx} />}</Tooltip>
+            <TooltipOverlay>{(cursor) => <SyncedTooltip idx={cursor().idx} />}</TooltipOverlay>
           </SolidUplot>
         </div>
 
@@ -174,7 +174,7 @@ export const MultiPlotPage: Component = () => {
             plugins={plugins}
             pluginBus={bus}
           >
-            <Tooltip>{(cursor) => <SyncedTooltip idx={cursor().idx} />}</Tooltip>
+            <TooltipOverlay>{(cursor) => <SyncedTooltip idx={cursor().idx} />}</TooltipOverlay>
           </SolidUplot>
         </div>
 
@@ -201,7 +201,7 @@ export const MultiPlotPage: Component = () => {
             plugins={plugins}
             pluginBus={bus}
           >
-            <Tooltip>{(cursor) => <SyncedTooltip idx={cursor().idx} />}</Tooltip>
+            <TooltipOverlay>{(cursor) => <SyncedTooltip idx={cursor().idx} />}</TooltipOverlay>
           </SolidUplot>
         </div>
       </div>

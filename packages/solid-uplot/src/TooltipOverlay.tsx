@@ -10,7 +10,7 @@ import {
 } from "./tooltipPosition.ts";
 import type { CursorData } from "./utils/getCursorData.ts";
 
-export type TooltipComponentProps = {
+export type TooltipOverlayProps = {
   /** Preferred corner of the tooltip relative to the cursor. @default "top-left" */
   readonly placement?: TooltipCursorPlacement;
   /**
@@ -49,20 +49,18 @@ export type TooltipComponentProps = {
  *
  * ```tsx
  * <SolidUplot data={data} series={series}>
- *   <Tooltip placement="top-right">
+ *   <TooltipOverlay placement="top-right">
  *     {(cursor) => <MyTooltip idx={cursor().idx} />}
- *   </Tooltip>
+ *   </TooltipOverlay>
  * </SolidUplot>
  * ```
  */
-export const Tooltip = (props: TooltipComponentProps): JSX.Element => {
-  const { u, bus } = useUplot();
+export const TooltipOverlay = (props: TooltipOverlayProps): JSX.Element => {
+  const { u, cursor } = useUplot();
   const options = merge(
     { placement: "top-left" as TooltipCursorPlacement, fixed: false, zIndex: 20 },
     props,
   );
-  // This chart's cursor data: defined while the cursor is over one of its data points.
-  const cursor = () => bus.data.cursor.state[u().root.id];
 
   return (
     // Its own boundary: waiting for the chart never holds back sibling children.
@@ -111,3 +109,12 @@ export const Tooltip = (props: TooltipComponentProps): JSX.Element => {
     </Loading>
   );
 };
+
+/**
+ * @deprecated Renamed to `<TooltipOverlay>` (same component, same props), to match `<Overlay>` and
+ * `<LoadingOverlay>` and to tell it apart from the deprecated `tooltip()` plugin. Removed in 2.0.
+ */
+export const Tooltip = TooltipOverlay;
+
+/** @deprecated Renamed to `TooltipOverlayProps`. Removed in 2.0. */
+export type TooltipComponentProps = TooltipOverlayProps;

@@ -1,4 +1,4 @@
-import { createPluginBus, SolidUplot, Tooltip as TooltipChild } from "@dschz/solid-uplot";
+import { createPluginBus, SolidUplot, TooltipOverlay as TooltipChild } from "@dschz/solid-uplot";
 import { tooltip, type TooltipProps } from "@dschz/solid-uplot/plugins";
 import { type Component, createEffect, createSignal, For, Show } from "solid-js";
 
@@ -168,7 +168,7 @@ export const Tooltip: Component = () => {
         </dialog>
       </section>
 
-      {/* The <Tooltip> child, same chart and content size as the absolute plugin chart, so the
+      {/* The <TooltipOverlay> child, same chart and content size as the absolute plugin chart, so the
           parity test can compare where each places its tooltip. */}
       <section data-testid="component-chart-section" style={{ "margin-top": "40px" }}>
         <h2 style={{ "margin-bottom": "8px" }}>Tooltip component</h2>

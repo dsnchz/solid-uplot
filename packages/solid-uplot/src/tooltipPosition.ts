@@ -97,7 +97,7 @@ const getTooltipPosition = (
 
 /**
  * Where a tooltip goes for the cursor: next to it at `placement`, flipped to stay in the
- * viewport. Shared by the `tooltip()` plugin and `<Tooltip>` so the two place a tooltip
+ * viewport. Shared by the `tooltip()` plugin and `<TooltipOverlay>` so the two place a tooltip
  * identically. The tooltip is rendered inside `u.root`; `fixed` positions it in viewport
  * coordinates instead (inside a dialog or another fixed context).
  * @internal

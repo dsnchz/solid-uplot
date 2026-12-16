@@ -3,6 +3,7 @@ import { type Accessor, createContext, Loading, untrack, useContext } from "soli
 import uPlot from "uplot";
 
 import type { SolidUplotPluginBus, VoidStruct } from "./createPluginBus.ts";
+import type { CursorData } from "./utils/getCursorData.ts";
 
 /**
  * Data-to-pixel positions on a live chart. Every read is reactive: it re-runs when the chart's
@@ -64,6 +65,13 @@ export type UplotContext<T extends VoidStruct = VoidStruct> = {
    */
   readonly bus: SolidUplotPluginBus<T>;
   /**
+   * This chart's cursor: the data point under the pointer (its index, x value and position), or
+   * `undefined` while the pointer is not over one. A shorthand for
+   * `bus.data.cursor.state[u().root.id]`, so reads wait for the chart, like `u()`. Inside
+   * `<TooltipOverlay>` content it is always defined: the content only shows while it is.
+   */
+  readonly cursor: Accessor<CursorData | undefined>;
+  /**
    * Where the chart's async inputs stand: `"loading"`, `"updating"` or `"ready"` (see
    * {@link ChartStatus}). Available at once, like `bus`: it never waits for the chart.
    */
@@ -101,12 +109,12 @@ export const ChartInternalsContext = createContext<ChartInternals>();
  * The chart of the nearest enclosing `<SolidUplot>`:
  *
  * ```tsx
- * const { u, data, pos, bus, status } = useUplot();
+ * const { u, data, pos, bus, cursor, status } = useUplot();
  * ```
  *
  * `u()`, `data()` and `pos` reads wait for the chart (Solid 2's async model): until uPlot exists,
  * and always on the server, the nearest `<Loading>` shows its fallback. `<SolidUplot>` has one
- * around its children, and `<Overlay>` has its own. `bus` and `status` never wait.
+ * around its children, and `<Overlay>` has its own. `cursor()` reads the chart too. `bus` and `status` never wait.
  *
  * Children that never wait render immediately and on the server. A child that waits holds back
  * its siblings until the chart exists, unless it has its own `<Loading>` (or sits in an

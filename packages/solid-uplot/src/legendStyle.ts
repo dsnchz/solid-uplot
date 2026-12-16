@@ -6,7 +6,7 @@ import type { JSX } from "@solidjs/web";
 export type LegendPlacement = "top-left" | "top-right";
 
 /**
- * The legend container's style, shared by the `legend()` plugin and `<Legend>` so the two place
+ * The legend container's style, shared by the `legend()` plugin and `<LegendOverlay>` so the two place
  * and size a legend identically.
  * @internal
  */

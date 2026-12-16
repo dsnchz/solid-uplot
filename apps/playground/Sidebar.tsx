@@ -11,7 +11,7 @@ const navItems: NavItem[] = [
   { href: "/examples", label: "Examples", description: "Basic chart examples" },
   { href: "/plugins", label: "Plugins", description: "Plugin system showcase" },
   { href: "/tooltip-dialog", label: "Tooltip Dialog", description: "Tooltip in dialog context" },
-  { href: "/legend-showcase", label: "Legend Showcase", description: "<Legend> examples" },
+  { href: "/legend-showcase", label: "Legend Showcase", description: "<LegendOverlay> examples" },
   { href: "/streaming", label: "Streaming", description: "Real-time data updates" },
   { href: "/multi-plot", label: "Multi Plot", description: "Multiple synchronized charts" },
   { href: "/overlays", label: "Overlays", description: "Data-positioned UI (prototype)" },

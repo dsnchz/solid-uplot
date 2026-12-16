@@ -23,7 +23,7 @@ const tooltipOffset = async (
   return { left: tip.x - box.x, top: tip.y - box.y, width: tip.width, height: tip.height };
 };
 
-test.describe("<Tooltip> places its tooltip exactly like the tooltip() plugin", () => {
+test.describe("<TooltipOverlay> places its tooltip exactly like the tooltip() plugin", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/test-tooltip");
     await page.waitForSelector(".u-wrap");
