@@ -30,7 +30,9 @@ import { focusSeries } from "@dschz/solid-uplot/plugins";
 const PluginShowcase = () => {
   return (
     <SolidUplot data={data} width={600} height={400} plugins={[focusSeries()]}>
-      <TooltipOverlay>{(cursor) => <MyTooltip idx={cursor().idx} />}</TooltipOverlay>
+      <TooltipOverlay>
+        <MyTooltip />
+      </TooltipOverlay>
       <LegendOverlay>
         <MyLegend />
       </LegendOverlay>

@@ -44,12 +44,12 @@ const SimpleLegend: Component = () => {
 };
 
 /**
- * Tooltip content that emphasizes the focused series. The cursor index comes in from
- * `<TooltipOverlay>`; the values come from the chart's `data()` and the focus from the focusSeries
- * plugin's state on the chart's bus, both through useUplot().
+ * Tooltip content that emphasizes the focused series. The cursor, the chart's `data()` and the
+ * focusSeries plugin's state on the chart's bus all come from useUplot().
  */
-const CustomTooltip: Component<{ readonly idx: number }> = (props) => {
-  const { u, data, bus } = useUplot<FocusSeriesPluginMessageBus>();
+const CustomTooltip: Component = () => {
+  const { u, data, cursor, bus } = useUplot<FocusSeriesPluginMessageBus>();
+  const idx = () => cursor()!.idx; // always defined inside <TooltipOverlay>
   const focusedSeries = () => bus.data.focusSeries?.targets ?? [];
 
   const isSeriesFocused = (series: SeriesDatum) => {
@@ -62,10 +62,10 @@ const CustomTooltip: Component<{ readonly idx: number }> = (props) => {
 
   return (
     <div class="rounded-lg border border-gray-200 bg-white p-2 shadow-lg">
-      <div class="mb-1 text-sm font-medium">X: {props.idx}</div>
+      <div class="mb-1 text-sm font-medium">X: {idx()}</div>
       <For each={getSeriesData(u())}>
         {(series) => {
-          const value = () => data()[series.seriesIdx]?.[props.idx];
+          const value = () => data()[series.seriesIdx]?.[idx()];
           const isFocused = () => isSeriesFocused(series);
 
           return (
@@ -198,7 +198,9 @@ export const PluginsPage: Component = () => {
           plugins={[focusSeries({ pxThreshold: 15 })]}
           pluginBus={bus}
         >
-          <TooltipOverlay>{(cursor) => <CustomTooltip idx={cursor().idx} />}</TooltipOverlay>
+          <TooltipOverlay>
+            <CustomTooltip />
+          </TooltipOverlay>
           <LegendOverlay placement="top-left">
             <SimpleLegend />
           </LegendOverlay>

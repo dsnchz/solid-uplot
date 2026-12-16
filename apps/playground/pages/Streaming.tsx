@@ -154,7 +154,7 @@ export const Streaming = () => {
             plugins={plugins}
           >
             <TooltipOverlay>
-              {(cursor) => <TooltipContent idx={cursor().idx} xValue={cursor().xValue} />}
+              <TooltipContent />
             </TooltipOverlay>
           </SolidUplot>
         </div>

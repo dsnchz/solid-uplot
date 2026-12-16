@@ -2,17 +2,18 @@ import { SolidUplot, TooltipOverlay, useUplot } from "@dschz/solid-uplot";
 import { getSeriesData } from "@dschz/solid-uplot/utils";
 import { type Component, createEffect, createSignal, For, Show } from "solid-js";
 
-/** Tooltip content: the cursor index comes in, the chart comes from useUplot(). */
-const CustomTooltip: Component<{ readonly idx: number }> = (props) => {
-  const { u, data } = useUplot();
+/** Tooltip content: the cursor and the chart both come from useUplot(). */
+const CustomTooltip: Component = () => {
+  const { u, data, cursor } = useUplot();
+  const idx = () => cursor()!.idx; // always defined inside <TooltipOverlay>
   return (
     <div class="rounded-lg border border-gray-200 bg-white p-3 shadow-lg">
       <div class="mb-2 border-b border-gray-100 pb-2 text-xs font-semibold text-gray-500">
-        Data Point {props.idx}
+        Data Point {idx()}
       </div>
       <For each={getSeriesData(u())}>
         {(series) => {
-          const value = () => data()[series.seriesIdx]?.[props.idx];
+          const value = () => data()[series.seriesIdx]?.[idx()];
           return (
             <div class="flex items-center gap-2 py-1">
               <div
@@ -149,7 +150,7 @@ export const TooltipDialogPage: Component = () => {
               series={chartSeries}
             >
               <TooltipOverlay placement="top-right">
-                {(cursor) => <CustomTooltip idx={cursor().idx} />}
+                <CustomTooltip />
               </TooltipOverlay>
             </SolidUplot>
           </div>
@@ -246,7 +247,7 @@ export const TooltipDialogPage: Component = () => {
                       series={chartSeries}
                     >
                       <TooltipOverlay placement="top-right" fixed>
-                        {(cursor) => <CustomTooltip idx={cursor().idx} />}
+                        <CustomTooltip />
                       </TooltipOverlay>
                     </SolidUplot>
                   </div>

@@ -11,15 +11,16 @@ import { type Component, For } from "solid-js";
 
 const bus = createPluginBus<FocusSeriesPluginMessageBus>();
 
-/** Tooltip content: the cursor index comes in, the chart comes from useUplot(). */
-const CustomTooltip: Component<{ readonly idx: number }> = (props) => {
-  const { u, data } = useUplot();
+/** Tooltip content: the cursor and the chart both come from useUplot(). */
+const CustomTooltip: Component = () => {
+  const { u, data, cursor } = useUplot();
+  const idx = () => cursor()!.idx; // always defined inside <TooltipOverlay>
   return (
     <div class="rounded-lg border border-gray-200 bg-white p-2 shadow-lg">
-      <div class="mb-1 text-sm font-medium">X: {props.idx}</div>
+      <div class="mb-1 text-sm font-medium">X: {idx()}</div>
       <For each={getSeriesData(u())}>
         {(series) => {
-          const value = () => data()[series.seriesIdx]?.[props.idx];
+          const value = () => data()[series.seriesIdx]?.[idx()];
           return (
             <div class="flex items-center gap-2">
               <div
@@ -86,7 +87,9 @@ export const PluginShowcase: Component = () => {
       plugins={[focusSeries({ pxThreshold: 5 })]}
       pluginBus={bus}
     >
-      <TooltipOverlay>{(cursor) => <CustomTooltip idx={cursor().idx} />}</TooltipOverlay>
+      <TooltipOverlay>
+        <CustomTooltip />
+      </TooltipOverlay>
       <LegendOverlay>
         <CustomLegend />
       </LegendOverlay>

@@ -95,17 +95,17 @@ const MinimalLegend: Component = () => {
 };
 
 /**
- * Simple tooltip content for the examples: the cursor index comes in, the chart comes from
- * useUplot().
+ * Simple tooltip content for the examples: the cursor and the chart both come from useUplot().
  */
-const SimpleTooltip: Component<{ readonly idx: number }> = (props) => {
-  const { u, data } = useUplot();
+const SimpleTooltip: Component = () => {
+  const { u, data, cursor } = useUplot();
+  const idx = () => cursor()!.idx; // always defined inside <TooltipOverlay>
   return (
     <div class="rounded-lg border border-gray-200 bg-white p-2 shadow-lg">
-      <div class="mb-1 text-sm font-medium">Index: {props.idx}</div>
+      <div class="mb-1 text-sm font-medium">Index: {idx()}</div>
       <For each={getSeriesData(u())}>
         {(series) => {
-          const value = () => data()[series.seriesIdx]?.[props.idx];
+          const value = () => data()[series.seriesIdx]?.[idx()];
           return (
             <div class="flex items-center gap-2">
               <div
@@ -185,7 +185,9 @@ export const LegendShowcasePage: Component = () => {
               plugins={[focusSeries({ pxThreshold: 15 })]}
               pluginBus={bus}
             >
-              <TooltipOverlay>{(cursor) => <SimpleTooltip idx={cursor().idx} />}</TooltipOverlay>
+              <TooltipOverlay>
+                <SimpleTooltip />
+              </TooltipOverlay>
               <LegendOverlay placement="top-left">
                 <CompactLegend />
               </LegendOverlay>
@@ -209,7 +211,9 @@ export const LegendShowcasePage: Component = () => {
               plugins={[focusSeries({ pxThreshold: 15 })]}
               pluginBus={bus}
             >
-              <TooltipOverlay>{(cursor) => <SimpleTooltip idx={cursor().idx} />}</TooltipOverlay>
+              <TooltipOverlay>
+                <SimpleTooltip />
+              </TooltipOverlay>
               <LegendOverlay placement="top-right">
                 <DetailedLegend />
               </LegendOverlay>
@@ -234,7 +238,9 @@ export const LegendShowcasePage: Component = () => {
               plugins={[focusSeries({ pxThreshold: 15 })]}
               pluginBus={bus}
             >
-              <TooltipOverlay>{(cursor) => <SimpleTooltip idx={cursor().idx} />}</TooltipOverlay>
+              <TooltipOverlay>
+                <SimpleTooltip />
+              </TooltipOverlay>
               <LegendOverlay placement="top-left">
                 <MinimalLegend />
               </LegendOverlay>
