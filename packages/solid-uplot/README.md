@@ -169,16 +169,17 @@ import { For } from "solid-js";
 import { LegendOverlay, SolidUplot, TooltipOverlay, useUplot } from "@dschz/solid-uplot";
 import { getColorString, getSeriesData } from "@dschz/solid-uplot/utils";
 
-// Tooltip content: the cursor index comes in, the chart comes from useUplot()
-const MyTooltip = (props: { idx: number }) => {
-  const { u, data } = useUplot();
+// Tooltip content: the cursor and the chart both come from useUplot()
+const MyTooltip = () => {
+  const { u, data, cursor } = useUplot();
+  const idx = () => cursor()!.idx; // always defined inside <TooltipOverlay>
   return (
     <div style={{ background: "white", padding: "8px", border: "1px solid #ccc" }}>
-      <div>X: {data()[0][props.idx]}</div>
+      <div>X: {data()[0][idx()]}</div>
       <For each={getSeriesData(u())}>
         {(series) => (
           <div>
-            {series.label}: {data()[series.seriesIdx]?.[props.idx]}
+            {series.label}: {data()[series.seriesIdx]?.[idx()]}
           </div>
         )}
       </For>
@@ -221,7 +222,9 @@ const MyChart = () => {
         { label: "Series 2", stroke: "#ff7f0e" },
       ]}
     >
-      <TooltipOverlay>{(cursor) => <MyTooltip idx={cursor().idx} />}</TooltipOverlay>
+      <TooltipOverlay>
+        <MyTooltip />
+      </TooltipOverlay>
       <LegendOverlay placement="top-right" pxOffset={12}>
         <MyLegend />
       </LegendOverlay>
@@ -319,14 +322,15 @@ import { For } from "solid-js";
 import { SolidUplot, TooltipOverlay, useUplot } from "@dschz/solid-uplot";
 import { getColorString, getSeriesData } from "@dschz/solid-uplot/utils";
 
-const MyTooltip = (props: { idx: number }) => {
-  const { u, data } = useUplot();
+const MyTooltip = () => {
+  const { u, data, cursor } = useUplot();
+  const idx = () => cursor()!.idx; // always defined inside <TooltipOverlay>
   return (
     <div style={{ background: "white", border: "1px solid #ccc", padding: "8px" }}>
       <For each={getSeriesData(u())}>
         {(series) => (
           <div style={{ color: getColorString(series.stroke) }}>
-            {series.label}: {data()[series.seriesIdx]?.[props.idx]}
+            {series.label}: {data()[series.seriesIdx]?.[idx()]}
           </div>
         )}
       </For>
@@ -336,7 +340,7 @@ const MyTooltip = (props: { idx: number }) => {
 
 <SolidUplot data={data} series={series}>
   <TooltipOverlay placement="top-right">
-    {(cursor) => <MyTooltip idx={cursor().idx} />}
+    <MyTooltip />
   </TooltipOverlay>
 </SolidUplot>;
 ```
@@ -344,17 +348,11 @@ const MyTooltip = (props: { idx: number }) => {
 - Shows while the cursor is over a data point and follows it.
 - Sits next to the cursor at `placement` (`"top-left"` by default, `"top-right"`, `"bottom-left"`, `"bottom-right"`) and flips to stay in the viewport. It renders in the chart's root, so it isn't clipped to the plotting area, and ignores the pointer.
 - `fixed` positions it in viewport coordinates, for charts in dialogs and other fixed contexts. `onPositionCalculated` adjusts or replaces the position.
-- Children: a function of the cursor (`idx`, `xValue`, `position`; always defined while the tooltip shows) or plain JSX that reads `useUplot()`. Inside the tooltip, `useUplot().cursor()` is always defined too, so content can skip the prop:
+- Children: JSX that reads the chart and the cursor with `useUplot()`. `cursor()` is typed as possibly `undefined` (elsewhere the pointer may be off the chart), but inside `<TooltipOverlay>` it is always defined, hence the `!`.
+- Or a function of the cursor, whose accessor is typed as always defined (`idx`, `xValue`, `position`):
 
 ```tsx
-const MyTooltip = () => {
-  const { cursor, data } = useUplot();
-  return <div>{data()[1][cursor()!.idx]}</div>;
-};
-
-<TooltipOverlay>
-  <MyTooltip />
-</TooltipOverlay>;
+<TooltipOverlay>{(cursor) => <span>x = {cursor().xValue}</span>}</TooltipOverlay>
 ```
 
 #### Events under the crosshair
@@ -728,7 +726,9 @@ const bus = createPluginBus<FocusSeriesPluginMessageBus>();
 const MyChart = () => {
   return (
     <SolidUplot data={data} series={series} pluginBus={bus} plugins={[focusSeries()]}>
-      <TooltipOverlay>{(cursor) => <MyTooltip idx={cursor().idx} />}</TooltipOverlay>
+      <TooltipOverlay>
+        <MyTooltip />
+      </TooltipOverlay>
     </SolidUplot>
   );
 };
@@ -1173,15 +1173,16 @@ import { LegendOverlay, SolidUplot, TooltipOverlay, useUplot } from "@dschz/soli
 import { focusSeries } from "@dschz/solid-uplot/plugins";
 import { getColorString, getSeriesData } from "@dschz/solid-uplot/utils";
 
-const MyTooltip = (props: { idx: number }) => {
-  const { u, data } = useUplot();
+const MyTooltip = () => {
+  const { u, data, cursor } = useUplot();
+  const idx = () => cursor()!.idx; // always defined inside <TooltipOverlay>
   return (
     <div style={{ background: "white", padding: "8px", border: "1px solid #ccc" }}>
-      <div>X: {data()[0][props.idx]}</div>
+      <div>X: {data()[0][idx()]}</div>
       <For each={getSeriesData(u())}>
         {(series) => (
           <div style={{ color: getColorString(series.stroke) }}>
-            {series.label}: {data()[series.seriesIdx]?.[props.idx]?.toFixed(2)}
+            {series.label}: {data()[series.seriesIdx]?.[idx()]?.toFixed(2)}
           </div>
         )}
       </For>
@@ -1239,7 +1240,7 @@ const FullFeaturedChart = () => {
       plugins={[focusSeries({ pxThreshold: 20 })]}
     >
       <TooltipOverlay placement="top-right">
-        {(cursor) => <MyTooltip idx={cursor().idx} />}
+        <MyTooltip />
       </TooltipOverlay>
       <LegendOverlay placement="top-left" pxOffset={12}>
         <MyLegend />
@@ -1271,7 +1272,9 @@ const ResponsiveChart = () => {
   return (
     <div style={{ width: "100%", height: "400px", border: "1px solid #ccc" }}>
       <SolidUplot autoResize={true} data={data} series={series}>
-        <TooltipOverlay>{(cursor) => <MyTooltip idx={cursor().idx} />}</TooltipOverlay>
+        <TooltipOverlay>
+          <MyTooltip />
+        </TooltipOverlay>
       </SolidUplot>
     </div>
   );
@@ -1337,7 +1340,9 @@ const SyncedCharts = () => {
   return (
     <div>
       <SolidUplot data={cpuData} series={series} cursor={cursor} pluginBus={bus} plugins={plugins}>
-        <TooltipOverlay>{(c) => <MyTooltip idx={c().idx} />}</TooltipOverlay>
+        <TooltipOverlay>
+          <MyTooltip />
+        </TooltipOverlay>
       </SolidUplot>
       <SolidUplot
         data={memoryData}
@@ -1346,7 +1351,9 @@ const SyncedCharts = () => {
         pluginBus={bus}
         plugins={plugins}
       >
-        <TooltipOverlay>{(c) => <MyTooltip idx={c().idx} />}</TooltipOverlay>
+        <TooltipOverlay>
+          <MyTooltip />
+        </TooltipOverlay>
       </SolidUplot>
     </div>
   );
@@ -1368,7 +1375,7 @@ const SyncedCharts = () => {
 // After
 <SolidUplot data={data} series={series}>
   <TooltipOverlay placement="top-right">
-    {(cursor) => <MyTooltip idx={cursor().idx} />}
+    <MyTooltip />
   </TooltipOverlay>
   <LegendOverlay pxOffset={12}>
     <MyLegend />
@@ -1378,14 +1385,14 @@ const SyncedCharts = () => {
 
 The content components no longer receive props from a plugin; they read the chart with `useUplot()`:
 
-| Plugin content prop             | In a component                                                                                       |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `props.u`                       | `const { u } = useUplot()`, then `u()`                                                               |
-| `props.u.data[i][idx]`          | `data()[i][idx]`, which also re-runs on data updates (`u.data` did not)                              |
-| `props.cursor` (tooltip)        | the accessor a function child receives (`cursor().idx`, `cursor().xValue`), or `useUplot().cursor()` |
-| `props.seriesData`              | `getSeriesData(u())` from `@dschz/solid-uplot/utils`                                                 |
-| `props.bus` (legend)            | `const { bus } = useUplot()`                                                                         |
-| `props.focusedSeries` (tooltip) | `bus.data.focusSeries`                                                                               |
+| Plugin content prop             | In a component                                                            |
+| ------------------------------- | ------------------------------------------------------------------------- |
+| `props.u`                       | `const { u } = useUplot()`, then `u()`                                    |
+| `props.u.data[i][idx]`          | `data()[i][idx]`, which also re-runs on data updates (`u.data` did not)   |
+| `props.cursor` (tooltip)        | `const { cursor } = useUplot()`, then `cursor()!.idx`, `cursor()!.xValue` |
+| `props.seriesData`              | `getSeriesData(u())` from `@dschz/solid-uplot/utils`                      |
+| `props.bus` (legend)            | `const { bus } = useUplot()`                                              |
+| `props.focusedSeries` (tooltip) | `bus.data.focusSeries`                                                    |
 
 Showing or hiding them no longer recreates the chart: wrap them in `<Show>` instead of changing `plugins`.
 

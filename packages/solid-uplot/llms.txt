@@ -149,13 +149,13 @@ const data = createMemo(() => fetchSeries(range())); // returns a Promise
 ```tsx
 import { HLine, LegendOverlay, SolidUplot, TooltipOverlay, useUplot } from "@dschz/solid-uplot";
 
-const Value = (props: { idx: number }) => {
-  const { data } = useUplot();
-  return <div>{data()[1]?.[props.idx]}</div>;
+const Value = () => {
+  const { data, cursor } = useUplot();
+  return <div>{data()[1]?.[cursor()!.idx]}</div>; // cursor() is defined inside <TooltipOverlay>
 };
 
 <SolidUplot series={series} data={data()}>
-  <TooltipOverlay placement="top-right">{(cursor) => <Value idx={cursor().idx} />}</TooltipOverlay>
+  <TooltipOverlay placement="top-right"><Value /></TooltipOverlay>
   <LegendOverlay><MyLegend /></LegendOverlay>
   <HLine y={300} stroke="#f59e0b" dashed />
 </SolidUplot>;
@@ -182,7 +182,8 @@ const Value = (props: { idx: number }) => {
   clipped). Props: `placement` (`"top-left"` default, `"top-right"`, `"bottom-left"`,
   `"bottom-right"`, flipped to stay in the viewport), `fixed` (dialogs/modals),
   `onPositionCalculated(pos, placement)`, `id`, `class`, `style`, `zIndex` (20). Children:
-  `{(cursor) => ...}` (`cursor()` = `CursorData`, defined while shown) or plain JSX. That cursor
+  plain JSX reading `useUplot().cursor()` (defined there: `cursor()!`), or `{(cursor) => ...}`
+  (`cursor()` = `CursorData`, typed as defined). That cursor
   is `useUplot().cursor()`; any chart child can read it. Events under the
   crosshair (a `<Marker>` that lights up, a tooltip that lists it): compare in pixels,
   `Math.abs(pos.x(event.x) - cursor.position.left) <= 6`, never `event.x === cursor.xValue`
