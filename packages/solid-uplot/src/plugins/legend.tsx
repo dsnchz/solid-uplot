@@ -16,7 +16,7 @@ export type { LegendPlacement };
  * receives the latest series data from the chart via the plugin bus system. This creates a reactive
  * data flow where series data changes immediately trigger legend updates with fresh data information.
  *
- * @deprecated For the deprecated `legend()` plugin. Use the `<Legend>` child component from `@dschz/solid-uplot` instead: `<Legend {...options}><MyLegend /></Legend>`, with the content reading the chart through `useUplot()`. Showing or hiding it leaves the chart alone, while changing `plugins` recreates it.
+ * @deprecated For the deprecated `legend()` plugin. Use the `<LegendOverlay>` child component from `@dschz/solid-uplot` instead: `<LegendOverlay {...options}><MyLegend /></LegendOverlay>`, with the content reading the chart through `useUplot()`. Showing or hiding it leaves the chart alone, while changing `plugins` recreates it.
  */
 export type LegendProps = {
   readonly u: uPlot;
@@ -59,7 +59,7 @@ type LegendConfigOptions = {
 };
 
 /**
- * @deprecated For the deprecated `legend()` plugin; `<Legend>` takes the same options as props.
+ * @deprecated For the deprecated `legend()` plugin; `<LegendOverlay>` takes the same options as props.
  */
 export type LegendPluginOptions = LegendRootProps & LegendConfigOptions;
 
@@ -79,7 +79,7 @@ export type LegendPluginOptions = LegendRootProps & LegendConfigOptions;
  * - Scroll handling for overflowing content
  * - Plugin bus integration for reactive updates
  *
- * @deprecated Use the `<Legend>` child component from `@dschz/solid-uplot` instead: `<Legend {...options}><MyLegend /></Legend>`, with the content reading the chart through `useUplot()`. Showing or hiding it leaves the chart alone, while changing `plugins` recreates it.
+ * @deprecated Use the `<LegendOverlay>` child component from `@dschz/solid-uplot` instead: `<LegendOverlay {...options}><MyLegend /></LegendOverlay>`, with the content reading the chart through `useUplot()`. Showing or hiding it leaves the chart alone, while changing `plugins` recreates it.
  *
  * @param Component - SolidJS component to render as the legend content
  * @param options - Configuration options for legend behavior and styling

@@ -17,7 +17,7 @@
 ## ✨ Features
 
 - ✅ Fully reactive SolidJS 2.0 wrapper around uPlot
-- 🧩 Chart UI as JSX: `<Tooltip>`, `<Legend>`, and annotations placed by data value (`<HLine>`, `<VLine>`, `<Band>`, `<Marker>`, `<Overlay>`), with no uPlot hook code
+- 🧩 Chart UI as JSX: `<TooltipOverlay>`, `<LegendOverlay>`, and annotations placed by data value (`<HLine>`, `<VLine>`, `<Band>`, `<Marker>`, `<Overlay>`), with no uPlot hook code
 - 🔌 Plugin system with a reactive bus for inter-plugin communication
 - 🎯 Fine-grained control over chart lifecycle
 - 💡 Lightweight and fast
@@ -84,8 +84,8 @@ The chart, the chart UI components, and the plugin system:
 import {
   SolidUplot,
   useUplot,
-  Tooltip,
-  Legend,
+  TooltipOverlay,
+  LegendOverlay,
   Overlay,
   HLine,
   VLine,
@@ -101,7 +101,7 @@ import type {
   CursorPluginMessage,
   CursorPluginMessageBus,
   HLineProps,
-  LegendComponentProps,
+  LegendOverlayProps,
   LoadingOverlayProps,
   MarkerProps,
   OnCreateMeta,
@@ -111,7 +111,7 @@ import type {
   SolidUplotPlugin,
   SolidUplotPluginBus,
   SolidUplotProps,
-  TooltipComponentProps,
+  TooltipOverlayProps,
   UplotContext,
   UplotPluginFactory,
   UplotPluginFactoryContext,
@@ -120,6 +120,8 @@ import type {
 } from "@dschz/solid-uplot";
 ```
 
+`<TooltipOverlay>` and `<LegendOverlay>` were named `<Tooltip>` and `<Legend>` in 1.1 and 1.2. The old names (and `TooltipComponentProps`, `LegendComponentProps`) are still exported as deprecated aliases of the same components, and will be removed in 2.0.
+
 ### `@dschz/solid-uplot/plugins`
 
 **Cursor tracking is built in.** Cursor position is the core primitive every chart plugin builds on, so `SolidUplot` installs it on every chart, ahead of all other plugins. Every plugin — built in or your own — can read `bus.data.cursor` (see [Built-in Cursor Tracking](#built-in-cursor-tracking)). There is no plugin to add; its message types (`CursorPluginMessage`, `CursorPluginMessageBus`) are exported from `@dschz/solid-uplot`.
@@ -127,8 +129,8 @@ import type {
 This export path provides three plugins:
 
 - `focusSeries`: transmits which series are visually emphasized
-- `tooltip` (**deprecated**: use [`<Tooltip>`](#tooltip)): a custom JSX tooltip around the cursor
-- `legend` (**deprecated**: use [`<Legend>`](#legend)): a custom JSX legend over the plotting area
+- `tooltip` (**deprecated**: use [`<TooltipOverlay>`](#tooltipoverlay)): a custom JSX tooltip around the cursor
+- `legend` (**deprecated**: use [`<LegendOverlay>`](#legendoverlay)): a custom JSX legend over the plotting area
 
 ```tsx
 import { tooltip, legend, focusSeries } from "@dschz/solid-uplot/plugins";
@@ -164,7 +166,7 @@ import type { SeriesDatum, CursorData, GetSeriesDataOptions } from "@dschz/solid
 
 ```tsx
 import { For } from "solid-js";
-import { Legend, SolidUplot, Tooltip, useUplot } from "@dschz/solid-uplot";
+import { LegendOverlay, SolidUplot, TooltipOverlay, useUplot } from "@dschz/solid-uplot";
 import { getColorString, getSeriesData } from "@dschz/solid-uplot/utils";
 
 // Tooltip content: the cursor index comes in, the chart comes from useUplot()
@@ -219,10 +221,10 @@ const MyChart = () => {
         { label: "Series 2", stroke: "#ff7f0e" },
       ]}
     >
-      <Tooltip>{(cursor) => <MyTooltip idx={cursor().idx} />}</Tooltip>
-      <Legend placement="top-right" pxOffset={12}>
+      <TooltipOverlay>{(cursor) => <MyTooltip idx={cursor().idx} />}</TooltipOverlay>
+      <LegendOverlay placement="top-right" pxOffset={12}>
         <MyLegend />
-      </Legend>
+      </LegendOverlay>
     </SolidUplot>
   );
 };
@@ -300,7 +302,7 @@ const PointCount = () => {
     <PointCount />
   </Loading>
 
-  {/* <Tooltip>, <Legend>, <Overlay> and the annotations have their own boundary. */}
+  {/* <TooltipOverlay>, <LegendOverlay>, <Overlay> and the annotations have their own boundary. */}
   <HLine y={300} />
 </SolidUplot>;
 ```
@@ -309,11 +311,11 @@ const PointCount = () => {
 - A `<Loading>` above `<SolidUplot>` is safe: chart reads never reach it.
 - On the server no chart is created: children that read it render their fallback, and the browser renders them after hydration.
 
-### `<Tooltip>`
+### `<TooltipOverlay>`
 
 ```tsx
 import { For } from "solid-js";
-import { SolidUplot, Tooltip, useUplot } from "@dschz/solid-uplot";
+import { SolidUplot, TooltipOverlay, useUplot } from "@dschz/solid-uplot";
 import { getColorString, getSeriesData } from "@dschz/solid-uplot/utils";
 
 const MyTooltip = (props: { idx: number }) => {
@@ -332,7 +334,9 @@ const MyTooltip = (props: { idx: number }) => {
 };
 
 <SolidUplot data={data} series={series}>
-  <Tooltip placement="top-right">{(cursor) => <MyTooltip idx={cursor().idx} />}</Tooltip>
+  <TooltipOverlay placement="top-right">
+    {(cursor) => <MyTooltip idx={cursor().idx} />}
+  </TooltipOverlay>
 </SolidUplot>;
 ```
 
@@ -347,7 +351,7 @@ The tooltip's cursor comes from the bus: it is `bus.data.cursor.state[u().root.i
 
 ```tsx
 import { For } from "solid-js";
-import { Marker, SolidUplot, Tooltip, useUplot } from "@dschz/solid-uplot";
+import { Marker, SolidUplot, TooltipOverlay, useUplot } from "@dschz/solid-uplot";
 
 const events = [
   { time: deployTime, value: 42, label: "Deploy v2.3" },
@@ -381,9 +385,9 @@ const EventsHere = () => {
       </Marker>
     )}
   </For>
-  <Tooltip>
+  <TooltipOverlay>
     <EventsHere />
-  </Tooltip>
+  </TooltipOverlay>
 </SolidUplot>;
 ```
 
@@ -391,11 +395,11 @@ const EventsHere = () => {
 - `pos` follows zoom, so the match stays right when the scale changes under a still crosshair: the end of a drag-zoom, or streaming data moving the x range.
 - The marker needs no pointer events to light up: it reads the cursor, it doesn't listen for the mouse.
 
-### `<Legend>`
+### `<LegendOverlay>`
 
 ```tsx
 import { For } from "solid-js";
-import { Legend, SolidUplot, useUplot } from "@dschz/solid-uplot";
+import { LegendOverlay, SolidUplot, useUplot } from "@dschz/solid-uplot";
 import { getColorString, getSeriesData } from "@dschz/solid-uplot/utils";
 
 const MyLegend = () => {
@@ -417,9 +421,9 @@ const MyLegend = () => {
 };
 
 <SolidUplot data={data} series={series}>
-  <Legend placement="top-right" pxOffset={12}>
+  <LegendOverlay placement="top-right" pxOffset={12}>
     <MyLegend />
-  </Legend>
+  </LegendOverlay>
 </SolidUplot>;
 ```
 
@@ -619,7 +623,7 @@ const ResponsiveChart = () => {
 uPlot draws on a canvas and needs the DOM, so the chart itself is created in the browser:
 
 - The server renders the wrapper (`id="${id}-root"`), your children and an empty chart container. With a fixed `width` and `height`, the container reserves that size, so the page does not shift when the chart mounts; with `autoResize`, it fills its parent.
-- After hydration, the chart is created in that container. `onCreate`, `onCursorMove` and plugin factories run in the browser only, and so do children that read the chart (`<Tooltip>`, `<Legend>`, `<Overlay>`, the annotations, and `useUplot()` readers): on the server they render their `<Loading>` fallback.
+- After hydration, the chart is created in that container. `onCreate`, `onCursorMove` and plugin factories run in the browser only, and so do children that read the chart (`<TooltipOverlay>`, `<LegendOverlay>`, `<Overlay>`, the annotations, and `useUplot()` readers): on the server they render their `<Loading>` fallback.
 - A chart without an `id` gets a generated one, and it is the same on the server and the client.
 
 Without the `solid` condition (other server setups, or the JSR package), the prebuilt build is browser-only and must not render on the server. Load it with `clientOnly`:
@@ -696,7 +700,7 @@ const focusPlugin = focusSeries({
 
 #### Tooltip and Legend Plugins (deprecated)
 
-`tooltip()` and `legend()` still work but are deprecated in favor of [`<Tooltip>`](#tooltip) and [`<Legend>`](#legend), which take the same options as props and are placed identically. See [Moving from `tooltip()` and `legend()` to components](#-moving-from-tooltip-and-legend-to-components).
+`tooltip()` and `legend()` still work but are deprecated in favor of [`<TooltipOverlay>`](#tooltipoverlay) and [`<LegendOverlay>`](#legendoverlay), which take the same options as props and are placed identically. See [Moving from `tooltip()` and `legend()` to components](#-moving-from-tooltip-and-legend-to-components).
 
 ### Plugin Bus Type Safety
 
@@ -712,7 +716,7 @@ const bus = createPluginBus<FocusSeriesPluginMessageBus>();
 const MyChart = () => {
   return (
     <SolidUplot data={data} series={series} pluginBus={bus} plugins={[focusSeries()]}>
-      <Tooltip>{(cursor) => <MyTooltip idx={cursor().idx} />}</Tooltip>
+      <TooltipOverlay>{(cursor) => <MyTooltip idx={cursor().idx} />}</TooltipOverlay>
     </SolidUplot>
   );
 };
@@ -777,7 +781,7 @@ Use it like a built-in plugin; a single chart needs no bus: `<SolidUplot data={d
 
 ### App Context in Custom Plugin UI
 
-Chart UI components (`<Tooltip>`, `<Legend>`, `<Overlay>`, ...) are ordinary children, so `useContext` inside them sees your app's providers (theme, i18n, stores, ...). Prefer them for UI.
+Chart UI components (`<TooltipOverlay>`, `<LegendOverlay>`, `<Overlay>`, ...) are ordinary children, so `useContext` inside them sees your app's providers (theme, i18n, stores, ...). Prefer them for UI.
 
 A custom plugin that mounts Solid UI itself gets the same behavior by rendering under the `<SolidUplot>` component's owner, which plugin factories receive as `ctx.owner`:
 
@@ -972,7 +976,7 @@ type MarkerProps = {
   children: JSX.Element;
 };
 
-type LegendComponentProps = {
+type LegendOverlayProps = {
   placement?: "top-left" | "top-right"; // default: "top-left"
   pxOffset?: number; // default: 8
   id?: string; // default: `${chartId}-legend`
@@ -992,7 +996,7 @@ type LoadingOverlayProps = {
   children?: JSX.Element; // shown on the first load (and refetches, without `updating`)
 };
 
-type TooltipComponentProps = {
+type TooltipOverlayProps = {
   placement?: "top-left" | "top-right" | "bottom-left" | "bottom-right"; // default: "top-left"
   fixed?: boolean; // fixed positioning, for charts in dialogs/modals (default: false)
   onPositionCalculated?: (
@@ -1067,7 +1071,7 @@ type FocusSeriesPluginOptions = {
   }) => boolean;
 };
 
-// Tooltip Plugin (deprecated: use <Tooltip>)
+// Tooltip Plugin (deprecated: use <TooltipOverlay>)
 const tooltip = (
   Component: Component<TooltipProps>,
   options?: TooltipPluginOptions,
@@ -1095,7 +1099,7 @@ type TooltipProps = {
   focusedSeries?: FocusSeriesPluginMessage;
 };
 
-// Legend Plugin (deprecated: use <Legend>)
+// Legend Plugin (deprecated: use <LegendOverlay>)
 const legend = (
   Component: Component<LegendProps>,
   options?: LegendPluginOptions,
@@ -1153,7 +1157,7 @@ const BasicChart = () => {
 
 ```tsx
 import { For } from "solid-js";
-import { Legend, SolidUplot, Tooltip, useUplot } from "@dschz/solid-uplot";
+import { LegendOverlay, SolidUplot, TooltipOverlay, useUplot } from "@dschz/solid-uplot";
 import { focusSeries } from "@dschz/solid-uplot/plugins";
 import { getColorString, getSeriesData } from "@dschz/solid-uplot/utils";
 
@@ -1222,10 +1226,12 @@ const FullFeaturedChart = () => {
       ]}
       plugins={[focusSeries({ pxThreshold: 20 })]}
     >
-      <Tooltip placement="top-right">{(cursor) => <MyTooltip idx={cursor().idx} />}</Tooltip>
-      <Legend placement="top-left" pxOffset={12}>
+      <TooltipOverlay placement="top-right">
+        {(cursor) => <MyTooltip idx={cursor().idx} />}
+      </TooltipOverlay>
+      <LegendOverlay placement="top-left" pxOffset={12}>
         <MyLegend />
-      </Legend>
+      </LegendOverlay>
     </SolidUplot>
   );
 };
@@ -1234,7 +1240,7 @@ const FullFeaturedChart = () => {
 ### Responsive Chart
 
 ```tsx
-import { SolidUplot, Tooltip } from "@dschz/solid-uplot";
+import { SolidUplot, TooltipOverlay } from "@dschz/solid-uplot";
 import type uPlot from "uplot";
 
 // MyTooltip is the tooltip component from "Chart with Tooltip, Legend and Focus" above.
@@ -1253,7 +1259,7 @@ const ResponsiveChart = () => {
   return (
     <div style={{ width: "100%", height: "400px", border: "1px solid #ccc" }}>
       <SolidUplot autoResize={true} data={data} series={series}>
-        <Tooltip>{(cursor) => <MyTooltip idx={cursor().idx} />}</Tooltip>
+        <TooltipOverlay>{(cursor) => <MyTooltip idx={cursor().idx} />}</TooltipOverlay>
       </SolidUplot>
     </div>
   );
@@ -1294,7 +1300,7 @@ const Dashboard = () => {
 Charts that share a bus share plugin state: hovering one chart focuses the same series in all of them. Pair the shared bus with uPlot's cursor sync so every chart's cursor (and tooltip) follows along:
 
 ```tsx
-import { SolidUplot, Tooltip, createPluginBus } from "@dschz/solid-uplot";
+import { SolidUplot, TooltipOverlay, createPluginBus } from "@dschz/solid-uplot";
 import { focusSeries } from "@dschz/solid-uplot/plugins";
 import type { FocusSeriesPluginMessageBus } from "@dschz/solid-uplot/plugins";
 import type uPlot from "uplot";
@@ -1319,7 +1325,7 @@ const SyncedCharts = () => {
   return (
     <div>
       <SolidUplot data={cpuData} series={series} cursor={cursor} pluginBus={bus} plugins={plugins}>
-        <Tooltip>{(c) => <MyTooltip idx={c().idx} />}</Tooltip>
+        <TooltipOverlay>{(c) => <MyTooltip idx={c().idx} />}</TooltipOverlay>
       </SolidUplot>
       <SolidUplot
         data={memoryData}
@@ -1328,7 +1334,7 @@ const SyncedCharts = () => {
         pluginBus={bus}
         plugins={plugins}
       >
-        <Tooltip>{(c) => <MyTooltip idx={c().idx} />}</Tooltip>
+        <TooltipOverlay>{(c) => <MyTooltip idx={c().idx} />}</TooltipOverlay>
       </SolidUplot>
     </div>
   );
@@ -1337,7 +1343,7 @@ const SyncedCharts = () => {
 
 ## 🔄 Moving from `tooltip()` and `legend()` to components
 
-`<Tooltip>` and `<Legend>` replace the `tooltip()` and `legend()` plugins, which still work but are deprecated. The components take the same options as props and place the tooltip and legend identically.
+`<TooltipOverlay>` and `<LegendOverlay>` replace the `tooltip()` and `legend()` plugins, which still work but are deprecated. The components take the same options as props and place the tooltip and legend identically. Like `<Overlay>` and `<LoadingOverlay>`, they are containers placed over the chart, and the content inside is yours, so names like `Tooltip` and `Legend` stay free for your own content components.
 
 ```tsx
 // Before
@@ -1349,10 +1355,12 @@ const SyncedCharts = () => {
 
 // After
 <SolidUplot data={data} series={series}>
-  <Tooltip placement="top-right">{(cursor) => <MyTooltip idx={cursor().idx} />}</Tooltip>
-  <Legend pxOffset={12}>
+  <TooltipOverlay placement="top-right">
+    {(cursor) => <MyTooltip idx={cursor().idx} />}
+  </TooltipOverlay>
+  <LegendOverlay pxOffset={12}>
     <MyLegend />
-  </Legend>
+  </LegendOverlay>
 </SolidUplot>;
 ```
 

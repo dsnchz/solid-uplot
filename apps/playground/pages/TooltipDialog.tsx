@@ -1,4 +1,4 @@
-import { SolidUplot, Tooltip, useUplot } from "@dschz/solid-uplot";
+import { SolidUplot, TooltipOverlay, useUplot } from "@dschz/solid-uplot";
 import { getSeriesData } from "@dschz/solid-uplot/utils";
 import { type Component, createEffect, createSignal, For, Show } from "solid-js";
 
@@ -132,10 +132,10 @@ export const TooltipDialogPage: Component = () => {
             Chart on Main Page (Absolute Positioning)
           </h2>
           <p class="mb-4 text-sm text-gray-600">
-            This chart's <code class="rounded bg-gray-100 px-1 py-0.5">&lt;Tooltip&gt;</code> has no{" "}
-            <code class="rounded bg-gray-100 px-1 py-0.5">fixed</code> prop (the default). The
-            tooltip uses absolute positioning with document coordinates. Scroll the page and hover
-            near edges to test overflow adjustment.
+            This chart's <code class="rounded bg-gray-100 px-1 py-0.5">&lt;TooltipOverlay&gt;</code>{" "}
+            has no <code class="rounded bg-gray-100 px-1 py-0.5">fixed</code> prop (the default).
+            The tooltip uses absolute positioning with document coordinates. Scroll the page and
+            hover near edges to test overflow adjustment.
           </p>
           <div class="rounded-lg border border-gray-200 bg-white p-4" style={{ height: "400px" }}>
             <SolidUplot
@@ -148,9 +148,9 @@ export const TooltipDialogPage: Component = () => {
               }}
               series={chartSeries}
             >
-              <Tooltip placement="top-right">
+              <TooltipOverlay placement="top-right">
                 {(cursor) => <CustomTooltip idx={cursor().idx} />}
-              </Tooltip>
+              </TooltipOverlay>
             </SolidUplot>
           </div>
         </section>
@@ -186,9 +186,9 @@ export const TooltipDialogPage: Component = () => {
           </h2>
           <p class="mb-4 text-sm text-gray-600">
             This chart's tooltip is{" "}
-            <code class="rounded bg-gray-100 px-1 py-0.5">&lt;Tooltip fixed&gt;</code>. The tooltip
-            uses fixed positioning with viewport coordinates, allowing it to escape the dialog's
-            clipping boundaries. Click the button to open the dialog and test.
+            <code class="rounded bg-gray-100 px-1 py-0.5">&lt;TooltipOverlay fixed&gt;</code>. The
+            tooltip uses fixed positioning with viewport coordinates, allowing it to escape the
+            dialog's clipping boundaries. Click the button to open the dialog and test.
           </p>
           <button
             onClick={() => setDialogOpen(true)}
@@ -245,9 +245,9 @@ export const TooltipDialogPage: Component = () => {
                       }}
                       series={chartSeries}
                     >
-                      <Tooltip placement="top-right" fixed>
+                      <TooltipOverlay placement="top-right" fixed>
                         {(cursor) => <CustomTooltip idx={cursor().idx} />}
-                      </Tooltip>
+                      </TooltipOverlay>
                     </SolidUplot>
                   </div>
                 </Show>

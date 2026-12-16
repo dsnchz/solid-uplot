@@ -1,4 +1,10 @@
-import { createPluginBus, Legend, SolidUplot, Tooltip, useUplot } from "@dschz/solid-uplot";
+import {
+  createPluginBus,
+  LegendOverlay,
+  SolidUplot,
+  TooltipOverlay,
+  useUplot,
+} from "@dschz/solid-uplot";
 import { focusSeries, type FocusSeriesPluginMessageBus } from "@dschz/solid-uplot/plugins";
 import { getSeriesData, type SeriesDatum } from "@dschz/solid-uplot/utils";
 import { type Component, For } from "solid-js";
@@ -39,7 +45,7 @@ const SimpleLegend: Component = () => {
 
 /**
  * Tooltip content that emphasizes the focused series. The cursor index comes in from
- * `<Tooltip>`; the values come from the chart's `data()` and the focus from the focusSeries
+ * `<TooltipOverlay>`; the values come from the chart's `data()` and the focus from the focusSeries
  * plugin's state on the chart's bus, both through useUplot().
  */
 const CustomTooltip: Component<{ readonly idx: number }> = (props) => {
@@ -116,10 +122,10 @@ export const PluginsPage: Component = () => {
       </div>
       <p class="mb-4 text-gray-600">
         The <strong>focusSeries</strong> plugin dims the series away from the cursor, and the{" "}
-        <code>&lt;Tooltip&gt;</code> and <code>&lt;Legend&gt;</code> children render the tooltip and
-        legend. Cursor tracking is built into every chart, so the plugin and the components all read
-        the same cursor state, through the plugin bus: a cornerstone of SolidUplot that brings
-        Solid's reactivity to uPlot.
+        <code>&lt;TooltipOverlay&gt;</code> and <code>&lt;LegendOverlay&gt;</code> children render
+        the tooltip and legend. Cursor tracking is built into every chart, so the plugin and the
+        components all read the same cursor state, through the plugin bus: a cornerstone of
+        SolidUplot that brings Solid's reactivity to uPlot.
       </p>
       <p class="mb-8 text-gray-600">
         The plugin bus enables type-safe communication between plugins, chart children and external
@@ -192,10 +198,10 @@ export const PluginsPage: Component = () => {
           plugins={[focusSeries({ pxThreshold: 15 })]}
           pluginBus={bus}
         >
-          <Tooltip>{(cursor) => <CustomTooltip idx={cursor().idx} />}</Tooltip>
-          <Legend placement="top-left">
+          <TooltipOverlay>{(cursor) => <CustomTooltip idx={cursor().idx} />}</TooltipOverlay>
+          <LegendOverlay placement="top-left">
             <SimpleLegend />
-          </Legend>
+          </LegendOverlay>
         </SolidUplot>
       </div>
 
@@ -209,7 +215,7 @@ export const PluginsPage: Component = () => {
         </div>
 
         <div class="rounded-lg border border-gray-200 bg-white p-6">
-          <h2 class="mb-4 text-xl font-semibold">&lt;Tooltip&gt;</h2>
+          <h2 class="mb-4 text-xl font-semibold">&lt;TooltipOverlay&gt;</h2>
           <p class="text-gray-600">
             Renders your tooltip content next to the cursor, flipped to stay in the viewport. The
             content reads the chart with useUplot().
@@ -225,7 +231,7 @@ export const PluginsPage: Component = () => {
         </div>
 
         <div class="rounded-lg border border-gray-200 bg-white p-6">
-          <h2 class="mb-4 text-xl font-semibold">&lt;Legend&gt;</h2>
+          <h2 class="mb-4 text-xl font-semibold">&lt;LegendOverlay&gt;</h2>
           <p class="text-gray-600">
             Renders your legend content in a corner of the plotting area, never larger than it.
           </p>

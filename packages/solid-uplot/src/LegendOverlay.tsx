@@ -4,7 +4,7 @@ import { merge } from "solid-js";
 import { Overlay, useUplot } from "./chart.tsx";
 import { legendContainerStyle, type LegendPlacement } from "./legendStyle.ts";
 
-export type LegendComponentProps = {
+export type LegendOverlayProps = {
   /** Corner of the plotting area. @default "top-left" */
   readonly placement?: LegendPlacement;
   /** Distance from the plotting area's edges, in CSS pixels. @default 8 */
@@ -33,13 +33,13 @@ export type LegendComponentProps = {
  *
  * ```tsx
  * <SolidUplot data={data} series={series}>
- *   <Legend placement="top-right">
+ *   <LegendOverlay placement="top-right">
  *     <MyLegend />
- *   </Legend>
+ *   </LegendOverlay>
  * </SolidUplot>
  * ```
  */
-export const Legend = (props: LegendComponentProps): JSX.Element => {
+export const LegendOverlay = (props: LegendOverlayProps): JSX.Element => {
   const { u } = useUplot();
   const options = merge(
     { placement: "top-left" as LegendPlacement, pxOffset: 8, zIndex: 10 },
@@ -65,3 +65,12 @@ export const Legend = (props: LegendComponentProps): JSX.Element => {
     </Overlay>
   );
 };
+
+/**
+ * @deprecated Renamed to `<LegendOverlay>` (same component, same props), to match `<Overlay>` and
+ * `<LoadingOverlay>` and to tell it apart from the deprecated `legend()` plugin. Removed in 2.0.
+ */
+export const Legend = LegendOverlay;
+
+/** @deprecated Renamed to `LegendOverlayProps`. Removed in 2.0. */
+export type LegendComponentProps = LegendOverlayProps;

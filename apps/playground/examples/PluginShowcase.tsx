@@ -1,4 +1,10 @@
-import { createPluginBus, Legend, SolidUplot, Tooltip, useUplot } from "@dschz/solid-uplot";
+import {
+  createPluginBus,
+  LegendOverlay,
+  SolidUplot,
+  TooltipOverlay,
+  useUplot,
+} from "@dschz/solid-uplot";
 import { focusSeries, type FocusSeriesPluginMessageBus } from "@dschz/solid-uplot/plugins";
 import { getSeriesData } from "@dschz/solid-uplot/utils";
 import { type Component, For } from "solid-js";
@@ -80,10 +86,10 @@ export const PluginShowcase: Component = () => {
       plugins={[focusSeries({ pxThreshold: 5 })]}
       pluginBus={bus}
     >
-      <Tooltip>{(cursor) => <CustomTooltip idx={cursor().idx} />}</Tooltip>
-      <Legend>
+      <TooltipOverlay>{(cursor) => <CustomTooltip idx={cursor().idx} />}</TooltipOverlay>
+      <LegendOverlay>
         <CustomLegend />
-      </Legend>
+      </LegendOverlay>
     </SolidUplot>
   );
 };

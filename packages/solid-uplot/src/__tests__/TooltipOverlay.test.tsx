@@ -4,9 +4,10 @@ import type uPlot from "uplot";
 import { afterEach, describe, expect, test } from "vitest";
 
 import { useUplot } from "../chart.tsx";
+import * as index from "../index.ts";
 import { tooltip } from "../plugins/tooltip.tsx";
 import { SolidUplot } from "../SolidUplot.tsx";
-import { Tooltip } from "../Tooltip.tsx";
+import { TooltipOverlay } from "../TooltipOverlay.tsx";
 
 const DATA: uPlot.AlignedData = [
   [0, 1, 2],
@@ -34,7 +35,7 @@ const leave = async (u: uPlot) => {
   await settle();
 };
 
-describe("COMPONENT: <Tooltip />", () => {
+describe("COMPONENT: <TooltipOverlay />", () => {
   afterEach(() => {
     cleanup();
   });
@@ -51,7 +52,7 @@ describe("COMPONENT: <Tooltip />", () => {
         scales={SCALES}
         onCreate={(c) => (u = c)}
       >
-        <Tooltip>{() => <span data-testid="content">tip</span>}</Tooltip>
+        <TooltipOverlay>{() => <span data-testid="content">tip</span>}</TooltipOverlay>
       </SolidUplot>
     ));
     await waitFor(() => expect(u).toBeDefined());
@@ -84,13 +85,13 @@ describe("COMPONENT: <Tooltip />", () => {
         scales={SCALES}
         onCreate={(c) => (u = c)}
       >
-        <Tooltip>
+        <TooltipOverlay>
           {(cursor) => (
             <span data-testid="content">
               {cursor().idx}:{cursor().xValue}
             </span>
           )}
-        </Tooltip>
+        </TooltipOverlay>
       </SolidUplot>
     ));
     await waitFor(() => expect(u).toBeDefined());
@@ -125,9 +126,9 @@ describe("COMPONENT: <Tooltip />", () => {
         scales={SCALES}
         onCreate={(c) => (u = c)}
       >
-        <Tooltip>
+        <TooltipOverlay>
           <Value />
-        </Tooltip>
+        </TooltipOverlay>
       </SolidUplot>
     ));
     await waitFor(() => expect(u).toBeDefined());
@@ -151,7 +152,7 @@ describe("COMPONENT: <Tooltip />", () => {
         onCreate={(c) => created.push(c)}
       >
         <Show when={shown()}>
-          <Tooltip>{() => <span />}</Tooltip>
+          <TooltipOverlay>{() => <span />}</TooltipOverlay>
         </Show>
       </SolidUplot>
     ));
@@ -176,7 +177,7 @@ describe("COMPONENT: <Tooltip />", () => {
         scales={SCALES}
         onCreate={(c) => (u = c)}
       >
-        <Tooltip
+        <TooltipOverlay
           fixed
           id="custom-tooltip"
           class="my-tip"
@@ -189,7 +190,7 @@ describe("COMPONENT: <Tooltip />", () => {
           placement="bottom-right"
         >
           {() => <span />}
-        </Tooltip>
+        </TooltipOverlay>
       </SolidUplot>
     ));
     await waitFor(() => expect(u).toBeDefined());
@@ -228,7 +229,9 @@ describe("COMPONENT: <Tooltip />", () => {
           scales={SCALES}
           onCreate={(c) => (charts.component = c)}
         >
-          <Tooltip {...options}>{() => <span style={{ display: "block" }} />}</Tooltip>
+          <TooltipOverlay {...options}>
+            {() => <span style={{ display: "block" }} />}
+          </TooltipOverlay>
         </SolidUplot>
       </>
     ));
@@ -240,5 +243,12 @@ describe("COMPONENT: <Tooltip />", () => {
     const component = byId("component-tooltip")!;
     expect(component.style.cssText).toBe(plugin.style.cssText);
     expect(component.getAttribute("role")).toBe(plugin.getAttribute("role"));
+  });
+});
+
+describe("DEPRECATED NAME: Tooltip", () => {
+  // 1.1.0 shipped the component as `Tooltip`; it stays importable under that name until 2.0.
+  test("the package still exports it, as the same component as TooltipOverlay", () => {
+    expect(index.Tooltip).toBe(TooltipOverlay);
   });
 });

@@ -32,15 +32,17 @@ const App = () => (
 ## Entry points
 
 - `@dschz/solid-uplot`: `SolidUplot`, `createPluginBus`, `useUplot`, and the chart UI components
-  `Tooltip`, `Legend`, `Overlay`, `HLine`, `VLine`, `Band`, `Marker`, `LoadingOverlay`; types
+  `TooltipOverlay`, `LegendOverlay`, `Overlay`, `HLine`, `VLine`, `Band`, `Marker`, `LoadingOverlay`
+  (`Tooltip` and `Legend` are deprecated aliases of `TooltipOverlay` and `LegendOverlay`, removed
+  in 2.0); types
   `SolidUplotProps`,
   `SolidUplotOptions`, `SolidUplotPlugin`, `ChildrenPlacement`, `OnCreateMeta`,
   `OnCursorMoveParams`, `SolidUplotPluginBus`, `UplotPluginFactory`, `UplotPluginFactoryContext`,
   `CursorPluginMessage`, `CursorPluginMessageBus`, `UplotContext`, `UplotPositions`,
-  `OverlayProps`, `HLineProps`, `VLineProps`, `BandProps`, `MarkerProps`, `LegendComponentProps`,
-  `TooltipComponentProps`, `LoadingOverlayProps`, `ChartStatus`.
+  `OverlayProps`, `HLineProps`, `VLineProps`, `BandProps`, `MarkerProps`, `LegendOverlayProps`,
+  `TooltipOverlayProps`, `LoadingOverlayProps`, `ChartStatus`.
 - `@dschz/solid-uplot/plugins`: `focusSeries`, and the deprecated `tooltip` and `legend` (use
-  `<Tooltip>` / `<Legend>`); types `FocusSeriesPluginMessage(Bus)`, `FocusSeriesPluginOptions`,
+  `<TooltipOverlay>` / `<LegendOverlay>`); types `FocusSeriesPluginMessage(Bus)`, `FocusSeriesPluginOptions`,
   `SeriesFocusTarget`, `TooltipCursorPlacement`, `LegendPlacement`, and the deprecated
   `TooltipProps`, `TooltipPluginOptions`, `LegendProps`, `LegendPluginOptions`. There is no
   `cursor()` plugin: cursor tracking is built into every chart.
@@ -65,7 +67,7 @@ const App = () => (
 - `onCursorMove({ u, cursor, seriesData })`: fires on uPlot's `setCursor` hook.
 - `children` render inside the wrapper; `childrenPlacement` `"top"` (default) or `"bottom"`.
 - `class`, `style` (no `position`), `ref` apply to the outer wrapper `div.solid-uplot`.
-- uPlot's built-in legend is off by default (`legend: { show: false }`); use `<Legend>` or pass
+- uPlot's built-in legend is off by default (`legend: { show: false }`); use `<LegendOverlay>` or pass
   `legend={{ show: true }}`.
 - `undefined` is a real value in Solid 2.0 `merge`: `width={undefined}` overrides the 600 default.
 
@@ -79,7 +81,7 @@ DOM: `div.solid-uplot#${id}-root` (flex column) > children + `div.solid-uplot-ch
 - `width` / `height` change → `u.setSize(...)` (only when `autoResize` is off).
 - Any other option (`series`, `axes`, `scales`, `cursor`, `plugins`, `pluginBus`, `autoResize`,
   `onCursorMove`, ...) → the chart is destroyed and recreated; `onCreate` fires again.
-- Children are not options: adding, removing or `<Show>`-toggling `<Tooltip>`, `<Legend>`,
+- Children are not options: adding, removing or `<Show>`-toggling `<TooltipOverlay>`, `<LegendOverlay>`,
   `<Overlay>` or annotations never recreates the chart (toggling a plugin in `plugins` does).
 - Changes are detected by identity. Hand a NEW array to update `data`; mutating the array you passed
   is invisible. Keep option objects stable (`createMemo` / module constants) or every re-render of
@@ -145,7 +147,7 @@ const data = createMemo(() => fetchSeries(range())); // returns a Promise
 ## Chart UI components
 
 ```tsx
-import { HLine, Legend, SolidUplot, Tooltip, useUplot } from "@dschz/solid-uplot";
+import { HLine, LegendOverlay, SolidUplot, TooltipOverlay, useUplot } from "@dschz/solid-uplot";
 
 const Value = (props: { idx: number }) => {
   const { data } = useUplot();
@@ -153,8 +155,8 @@ const Value = (props: { idx: number }) => {
 };
 
 <SolidUplot series={series} data={data()}>
-  <Tooltip placement="top-right">{(cursor) => <Value idx={cursor().idx} />}</Tooltip>
-  <Legend><MyLegend /></Legend>
+  <TooltipOverlay placement="top-right">{(cursor) => <Value idx={cursor().idx} />}</TooltipOverlay>
+  <LegendOverlay><MyLegend /></LegendOverlay>
   <HLine y={300} stroke="#f59e0b" dashed />
 </SolidUplot>;
 ```
@@ -171,9 +173,9 @@ const Value = (props: { idx: number }) => {
 - Reads of `u()`, `data()`, `pos` WAIT until uPlot exists (Solid 2 async: the nearest
   `<Loading>` shows its fallback). `<SolidUplot>` wraps its children in `<Loading>`; a child that
   reads the chart without its own `<Loading>` holds back its siblings until the chart exists.
-  `<Tooltip>`, `<Legend>`, `<Overlay>` and the annotations have their own boundary. A
+  `<TooltipOverlay>`, `<LegendOverlay>`, `<Overlay>` and the annotations have their own boundary. A
   `<Loading>` above `<SolidUplot>` is safe. On the server, chart readers render their fallback.
-- `<Tooltip>`: shows while the cursor is over a data point, rendered in the chart root (not
+- `<TooltipOverlay>`: shows while the cursor is over a data point, rendered in the chart root (not
   clipped). Props: `placement` (`"top-left"` default, `"top-right"`, `"bottom-left"`,
   `"bottom-right"`, flipped to stay in the viewport), `fixed` (dialogs/modals),
   `onPositionCalculated(pos, placement)`, `id`, `class`, `style`, `zIndex` (20). Children:
@@ -182,7 +184,7 @@ const Value = (props: { idx: number }) => {
   crosshair (a `<Marker>` that lights up, a tooltip that lists it): compare in pixels,
   `Math.abs(pos.x(event.x) - cursor.position.left) <= 6`, never `event.x === cursor.xValue`
   (`xValue` is the nearest sample's x). `pos` follows zoom, so it stays right under a still cursor.
-- `<Legend>`: top corner of the plotting area. Props: `placement` (`"top-left"` default or
+- `<LegendOverlay>`: top corner of the plotting area. Props: `placement` (`"top-left"` default or
   `"top-right"`), `pxOffset` (8), `id`, `class`, `style`, `zIndex` (10). Capped to the plotting
   area on every resize; `pointer-events: none` (set `auto` on clickable items).
 - Annotations, placed by data value, clipped to the plotting area: `<HLine y scale? stroke? width?
@@ -210,8 +212,8 @@ import { createPluginBus } from "@dschz/solid-uplot";
 import type { FocusSeriesPluginMessageBus } from "@dschz/solid-uplot/plugins";
 
 const bus = createPluginBus<FocusSeriesPluginMessageBus>(); // cursor state is built in
-<SolidUplot id="cpu" pluginBus={bus} plugins={[focusSeries()]} ...><Tooltip>...</Tooltip></SolidUplot>;
-<SolidUplot id="mem" pluginBus={bus} plugins={[focusSeries()]} ...><Tooltip>...</Tooltip></SolidUplot>;
+<SolidUplot id="cpu" pluginBus={bus} plugins={[focusSeries()]} ...><TooltipOverlay>...</TooltipOverlay></SolidUplot>;
+<SolidUplot id="mem" pluginBus={bus} plugins={[focusSeries()]} ...><TooltipOverlay>...</TooltipOverlay></SolidUplot>;
 ```
 
 - `createPluginBus<T>(initial?)` returns `{ data, setData }`: a Solid store typed
@@ -225,7 +227,7 @@ const bus = createPluginBus<FocusSeriesPluginMessageBus>(); // cursor state is b
   reading cursor positions re-runs it every move). A chart repaints only when its focused
   series change.
 - `tooltip(Component, options)` and `legend(Component, options)`: DEPRECATED, still working. Use
-  `<Tooltip>` / `<Legend>` (same options as props, same placement). Their content components got
+  `<TooltipOverlay>` / `<LegendOverlay>` (same options as props, same placement). Their content components got
   `{ u, cursor, seriesData, focusedSeries }` / `{ u, seriesData, bus }`; in a component read
   `useUplot()` instead: `data()[i][idx]` for values, `getSeriesData(u())` for series,
   `bus.data.focusSeries` for focus.
@@ -274,8 +276,8 @@ export const clicks = (): UplotPluginFactory<ClickBus> => ({ bus }) => {
 - The server renders the wrapper, children and an empty `div.solid-uplot-chart` that reserves
   `min-width`/`min-height` = `width`/`height` (with `autoResize`: fills its parent). uPlot needs
   the DOM: the chart is created after hydration; `onCreate`, `onCursorMove` and plugin factories
-  run in the browser only. Children that read the chart (`useUplot()` readers, `<Tooltip>`,
-  `<Legend>`, `<Overlay>`, annotations) render their `<Loading>` fallback on the server.
+  run in the browser only. Children that read the chart (`useUplot()` readers, `<TooltipOverlay>`,
+  `<LegendOverlay>`, `<Overlay>`, annotations) render their `<Loading>` fallback on the server.
 - Without the `solid` condition (other setups, JSR), the prebuilt build is browser-only: wrap it,
   `clientOnly(() => import("@dschz/solid-uplot"), { export: "SolidUplot" })` from `@solidjs/web`.
 

@@ -4,7 +4,8 @@ import type uPlot from "uplot";
 import { afterEach, describe, expect, test } from "vitest";
 
 import { useUplot } from "../chart.tsx";
-import { Legend } from "../Legend.tsx";
+import * as index from "../index.ts";
+import { LegendOverlay } from "../LegendOverlay.tsx";
 import { legend } from "../plugins/legend.tsx";
 import { SolidUplot } from "../SolidUplot.tsx";
 
@@ -17,7 +18,7 @@ const SERIES: uPlot.Series[] = [{}, { label: "Revenue" }, { label: "Cost" }];
 
 const byId = (id: string) => document.getElementById(id) as HTMLElement | null;
 
-describe("COMPONENT: <Legend />", () => {
+describe("COMPONENT: <LegendOverlay />", () => {
   afterEach(() => {
     cleanup();
   });
@@ -25,9 +26,9 @@ describe("COMPONENT: <Legend />", () => {
   test("defaults: top-left of the plotting area, 8px in, the chart's legend id and role", async () => {
     render(() => (
       <SolidUplot id="sales" width={400} height={200} data={DATA} series={SERIES}>
-        <Legend>
+        <LegendOverlay>
           <span data-testid="content">legend</span>
-        </Legend>
+        </LegendOverlay>
       </SolidUplot>
     ));
     await waitFor(() => expect(byId("sales-legend")).not.toBeNull());
@@ -50,7 +51,7 @@ describe("COMPONENT: <Legend />", () => {
   test("placement, offset, id, class and style override the defaults", async () => {
     render(() => (
       <SolidUplot id="sales" width={400} height={200} data={DATA} series={SERIES}>
-        <Legend
+        <LegendOverlay
           placement="top-right"
           pxOffset={12}
           id="custom-legend"
@@ -58,7 +59,7 @@ describe("COMPONENT: <Legend />", () => {
           style={{ background: "rgb(255, 255, 255)" }}
         >
           <span />
-        </Legend>
+        </LegendOverlay>
       </SolidUplot>
     ));
     await waitFor(() => expect(byId("custom-legend")).not.toBeNull());
@@ -83,9 +84,9 @@ describe("COMPONENT: <Legend />", () => {
     };
     render(() => (
       <SolidUplot id="sales" width={400} height={200} data={DATA} series={SERIES}>
-        <Legend>
+        <LegendOverlay>
           <SeriesNames />
-        </Legend>
+        </LegendOverlay>
       </SolidUplot>
     ));
 
@@ -109,9 +110,9 @@ describe("COMPONENT: <Legend />", () => {
         onCreate={(u) => created.push(u)}
       >
         <Show when={shown()}>
-          <Legend>
+          <LegendOverlay>
             <span />
-          </Legend>
+          </LegendOverlay>
         </Show>
       </SolidUplot>
     ));
@@ -137,9 +138,9 @@ describe("COMPONENT: <Legend />", () => {
           plugins={[legend(() => <span />, { placement: "top-right", pxOffset: 6 })]}
         />
         <SolidUplot id="component" width={400} height={200} data={DATA} series={SERIES}>
-          <Legend placement="top-right" pxOffset={6}>
+          <LegendOverlay placement="top-right" pxOffset={6}>
             <span />
-          </Legend>
+          </LegendOverlay>
         </SolidUplot>
       </>
     ));
@@ -150,5 +151,12 @@ describe("COMPONENT: <Legend />", () => {
     expect(component.style.cssText).toBe(plugin.style.cssText);
     expect(component.getAttribute("role")).toBe(plugin.getAttribute("role"));
     expect(component.getAttribute("aria-label")).toBe(plugin.getAttribute("aria-label"));
+  });
+});
+
+describe("DEPRECATED NAME: Legend", () => {
+  // 1.1.0 shipped the component as `Legend`; it stays importable under that name until 2.0.
+  test("the package still exports it, as the same component as LegendOverlay", () => {
+    expect(index.Legend).toBe(LegendOverlay);
   });
 });

@@ -1,4 +1,4 @@
-import { Marker, SolidUplot, Tooltip, useUplot } from "@dschz/solid-uplot";
+import { Marker, SolidUplot, TooltipOverlay, useUplot } from "@dschz/solid-uplot";
 import { type Component, For } from "solid-js";
 import type uPlot from "uplot";
 
@@ -86,7 +86,7 @@ export const EventsPage: Component = () => (
           </Marker>
         )}
       </For>
-      <Tooltip>
+      <TooltipOverlay>
         <div
           style={{
             background: "white",
@@ -97,7 +97,7 @@ export const EventsPage: Component = () => (
           <strong>Events</strong>
           <EventsHere />
         </div>
-      </Tooltip>
+      </TooltipOverlay>
     </SolidUplot>
   </div>
 );

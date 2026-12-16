@@ -23,7 +23,7 @@ export type { TooltipCursorPlacement };
  * the plugin bus system. This creates a reactive data flow where cursor movements
  * immediately trigger tooltip updates with fresh position and data information.
  *
- * @deprecated For the deprecated `tooltip()` plugin. Use the `<Tooltip>` child component from `@dschz/solid-uplot` instead: `<Tooltip {...options}>{(cursor) => <MyTooltip idx={cursor().idx} />}</Tooltip>`, with the content reading the chart through `useUplot()`. Showing or hiding it leaves the chart alone, while changing `plugins` recreates it.
+ * @deprecated For the deprecated `tooltip()` plugin. Use the `<TooltipOverlay>` child component from `@dschz/solid-uplot` instead: `<TooltipOverlay {...options}>{(cursor) => <MyTooltip idx={cursor().idx} />}</TooltipOverlay>`, with the content reading the chart through `useUplot()`. Showing or hiding it leaves the chart alone, while changing `plugins` recreates it.
  */
 export type TooltipProps = {
   /** The uPlot instance for accessing chart configuration and data */
@@ -118,7 +118,7 @@ type TooltipConfigOptions = {
 /**
  * Combined options for the tooltip plugin including container props and behavior config.
  *
- * @deprecated For the deprecated `tooltip()` plugin; `<Tooltip>` takes the same options as props.
+ * @deprecated For the deprecated `tooltip()` plugin; `<TooltipOverlay>` takes the same options as props.
  */
 export type TooltipPluginOptions = TooltipRootProps & TooltipConfigOptions;
 
@@ -193,7 +193,7 @@ export type TooltipPluginOptions = TooltipRootProps & TooltipConfigOptions;
  * - Receives: `u` (uPlot instance), `cursor` (position/data), `seriesData` (series metadata)
  * - Use `props.u.data[series.seriesIdx][props.cursor.idx]` to fetch data values
  *
- * @deprecated Use the `<Tooltip>` child component from `@dschz/solid-uplot` instead: `<Tooltip {...options}>{(cursor) => <MyTooltip idx={cursor().idx} />}</Tooltip>`, with the content reading the chart through `useUplot()`. Showing or hiding it leaves the chart alone, while changing `plugins` recreates it.
+ * @deprecated Use the `<TooltipOverlay>` child component from `@dschz/solid-uplot` instead: `<TooltipOverlay {...options}>{(cursor) => <MyTooltip idx={cursor().idx} />}</TooltipOverlay>`, with the content reading the chart through `useUplot()`. Showing or hiding it leaves the chart alone, while changing `plugins` recreates it.
  *
  * @param Component - SolidJS component to render as the tooltip content
  * @param options - Configuration options for tooltip behavior and styling

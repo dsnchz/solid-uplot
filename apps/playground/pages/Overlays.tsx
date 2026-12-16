@@ -1,11 +1,11 @@
 import {
   Band,
   HLine,
-  Legend,
+  LegendOverlay,
   Marker,
   Overlay,
   SolidUplot,
-  Tooltip,
+  TooltipOverlay,
   useUplot,
   VLine,
 } from "@dschz/solid-uplot";
@@ -51,7 +51,7 @@ const timeLabel = (t: number | null) =>
   t == null ? "" : new Date(t * 1000).toISOString().slice(11, 16) + " UTC";
 
 /**
- * Legend content: a plain component inside <Legend>, reading the chart (data, the cursor on the
+ * Legend content: a plain component inside <LegendOverlay>, reading the chart (data, the cursor on the
  * bus) through useUplot() instead of receiving props.
  */
 const LiveLegend: Component = () => {
@@ -142,10 +142,11 @@ export const OverlaysPage: Component = () => {
         Plain Solid components placed by data value: <code>&lt;HLine&gt;</code>,{" "}
         <code>&lt;VLine&gt;</code>, <code>&lt;Band&gt;</code>, <code>&lt;Marker&gt;</code>, and{" "}
         <code>&lt;Overlay&gt;</code> for anything else, either as a function of positions or with
-        plain components inside; <code>&lt;Legend&gt;</code> for the live legend (top left);{" "}
-        <code>&lt;Tooltip&gt;</code> for the value and deploys under the crosshair, which also
-        lights up the deploy markers it passes. Drag across the chart to zoom, move the threshold
-        slider, click a deploy: everything stays on its data point with no uPlot hook code.
+        plain components inside; <code>&lt;LegendOverlay&gt;</code> for the live legend (top left);{" "}
+        <code>&lt;TooltipOverlay&gt;</code> for the value and deploys under the crosshair, which
+        also lights up the deploy markers it passes. Drag across the chart to zoom, move the
+        threshold slider, click a deploy: everything stays on its data point with no uPlot hook
+        code.
       </p>
 
       <div class="mb-4 flex flex-wrap items-center gap-6">
@@ -199,9 +200,9 @@ export const OverlaysPage: Component = () => {
           </Marker>
 
           {/* A legend child: placed in a corner of the plotting area, content is yours */}
-          <Legend>
+          <LegendOverlay>
             <LiveLegend />
-          </Legend>
+          </LegendOverlay>
 
           {/* Anything else: a readout of the visible time range, from pos.scale() */}
           <Overlay>
@@ -232,9 +233,9 @@ export const OverlaysPage: Component = () => {
           </For>
 
           {/* The tooltip and the deploy buttons read the same cursor from the bus */}
-          <Tooltip placement="top-right">
+          <TooltipOverlay placement="top-right">
             <CursorTooltip />
-          </Tooltip>
+          </TooltipOverlay>
         </SolidUplot>
       </div>
 
