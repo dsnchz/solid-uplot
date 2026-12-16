@@ -1,5 +1,11 @@
 # @dschz/solid-uplot
 
+## 1.3.1
+
+### Patch Changes
+
+- cf83a4d: Docs: the README's tooltip examples read the cursor with `const { cursor } = useUplot()` instead of taking it as a prop from a function child. The function child is still documented as the alternative whose cursor is typed as always defined.
+
 ## 1.3.0
 
 ### Minor Changes
