@@ -62,11 +62,11 @@ const DetailedLegend: Component = () => {
 
 /**
  * Minimal legend that stays out of the way during chart interactions: it dims while the cursor is
- * over a data point (and the tooltip shows), from the cursor state on the chart's bus.
+ * over a data point (and the tooltip shows), from the chart's cursor.
  */
 const MinimalLegend: Component = () => {
-  const { u, bus } = useUplot();
-  const isTooltipVisible = () => Boolean(bus.data.cursor.state[u().root.id]);
+  const { u, cursor } = useUplot();
+  const isTooltipVisible = () => cursor() != null;
 
   return (
     <div

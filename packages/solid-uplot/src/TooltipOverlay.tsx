@@ -56,13 +56,11 @@ export type TooltipOverlayProps = {
  * ```
  */
 export const TooltipOverlay = (props: TooltipOverlayProps): JSX.Element => {
-  const { u, bus } = useUplot();
+  const { u, cursor } = useUplot();
   const options = merge(
     { placement: "top-left" as TooltipCursorPlacement, fixed: false, zIndex: 20 },
     props,
   );
-  // This chart's cursor data: defined while the cursor is over one of its data points.
-  const cursor = () => bus.data.cursor.state[u().root.id];
 
   return (
     // Its own boundary: waiting for the chart never holds back sibling children.

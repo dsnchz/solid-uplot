@@ -13,11 +13,11 @@ const bus = createPluginBus<FocusSeriesPluginMessageBus>();
 
 /**
  * Legend content: every series with its color, in a compact row. It dims while the cursor is over
- * a data point (and the tooltip shows), from the cursor state on the chart's bus.
+ * a data point (and the tooltip shows), from the chart's cursor.
  */
 const SimpleLegend: Component = () => {
-  const { u, bus } = useUplot();
-  const isTooltipVisible = () => bus.data.cursor.state[u().root.id]?.visible ?? false;
+  const { u, cursor } = useUplot();
+  const isTooltipVisible = () => cursor()?.visible ?? false;
 
   return (
     <div

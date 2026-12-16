@@ -27,12 +27,12 @@ const events: ChartEvent[] = [
   { id: "alert", x: 6.5, y: 55, label: "Alert fired" },
 ];
 
-/** True while this chart's crosshair is within 6px of `x`, from the cursor on the bus. */
+/** True while this chart's crosshair is within 6px of `x`, from useUplot().cursor(). */
 const useNearCursor = () => {
-  const { u, pos, bus } = useUplot();
+  const { cursor, pos } = useUplot();
   return (x: number) => {
-    const cursor = bus.data.cursor.state[u().root.id];
-    return cursor != null && Math.abs(pos.x(x) - cursor.position.left) <= 6;
+    const current = cursor();
+    return current != null && Math.abs(pos.x(x) - current.position.left) <= 6;
   };
 };
 

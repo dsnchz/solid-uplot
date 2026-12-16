@@ -55,9 +55,9 @@ const timeLabel = (t: number | null) =>
  * bus) through useUplot() instead of receiving props.
  */
 const LiveLegend: Component = () => {
-  const { u, data, bus } = useUplot();
+  const { cursor, data } = useUplot();
   const value = () => {
-    const idx = bus.data.cursor.state[u().root.id]?.idx;
+    const idx = cursor()?.idx;
     // data(), not u().data: the instance is not reactive, so a data update under a still cursor
     // would be missed
     return idx == null ? "--" : `${data()[1]![idx]} ms`;
@@ -72,23 +72,23 @@ const LiveLegend: Component = () => {
 };
 
 /**
- * True while the crosshair is within 6px of x value `x`. Reads the cursor from the bus, so any
+ * True while the crosshair is within 6px of x value `x`. Reads the chart's cursor, so any
  * chart child can use it: the deploy markers light up with it, the tooltip lists deploys with it.
  * Pixels rather than values: a deploy between two samples never equals the cursor's x value.
  */
 const useNearCursor = () => {
-  const { u, pos, bus } = useUplot();
+  const { cursor, pos } = useUplot();
   return (x: number) => {
-    const cursor = bus.data.cursor.state[u().root.id];
-    return cursor != null && Math.abs(pos.x(x) - cursor.position.left) <= 6;
+    const current = cursor();
+    return current != null && Math.abs(pos.x(x) - current.position.left) <= 6;
   };
 };
 
 /** Tooltip content: the value under the crosshair, and the deploys there. */
 const CursorTooltip: Component = () => {
-  const { u, data, bus } = useUplot();
+  const { cursor, data } = useUplot();
   const near = useNearCursor();
-  const idx = () => bus.data.cursor.state[u().root.id]?.idx;
+  const idx = () => cursor()?.idx;
 
   return (
     <div class="rounded border border-gray-200 bg-white px-2 py-1 text-xs shadow">

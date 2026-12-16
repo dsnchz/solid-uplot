@@ -561,6 +561,7 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
     data,
     pos,
     bus: bus as SolidUplotPluginBus,
+    cursor: () => bus.data.cursor.state[uplot().root.id],
     status,
   };
   const internals = {

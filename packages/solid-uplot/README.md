@@ -270,20 +270,21 @@ Tooltips, legends and annotations are JSX children of `<SolidUplot>`. They read 
 ### `useUplot()`
 
 ```tsx
-const { u, data, pos, bus, status } = useUplot();
+const { u, data, pos, bus, cursor, status } = useUplot();
 ```
 
-| Property   | What it is                                                                                                                                                 | Reactive?                                                                                                                                                                                                                 |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `u()`      | The current uPlot instance                                                                                                                                 | The accessor changes when the chart is created or recreated. The instance itself is **not** reactive: uPlot mutates it internally, so reading `u().data` or `u().scales` in a computation does not re-run it on a change. |
-| `data()`   | The chart's data (`u().data`)                                                                                                                              | Re-runs on every uPlot `setData`, including in-place updates that pass the same arrays. Not on cursor moves.                                                                                                              |
-| `pos`      | Data-to-pixel positions: `pos.x(value)`, `pos.y(value, scaleKey?)`, `pos.width`, `pos.height`, `pos.scale(key)` (CSS pixels relative to the plotting area) | Re-run on zoom and resize. Not on cursor moves.                                                                                                                                                                           |
-| `bus`      | The plugin bus: cursor state, focus, your plugins' messages                                                                                                | A reactive store, updated field by field.                                                                                                                                                                                 |
-| `status()` | Where the chart's async inputs stand: `"loading"`, `"updating"`, `"error"` or `"ready"` (see [Loading overlay](#loading-overlay))                          | Re-runs when that changes. Never waits.                                                                                                                                                                                   |
+| Property   | What it is                                                                                                                                                       | Reactive?                                                                                                                                                                                                                 |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `u()`      | The current uPlot instance                                                                                                                                       | The accessor changes when the chart is created or recreated. The instance itself is **not** reactive: uPlot mutates it internally, so reading `u().data` or `u().scales` in a computation does not re-run it on a change. |
+| `data()`   | The chart's data (`u().data`)                                                                                                                                    | Re-runs on every uPlot `setData`, including in-place updates that pass the same arrays. Not on cursor moves.                                                                                                              |
+| `pos`      | Data-to-pixel positions: `pos.x(value)`, `pos.y(value, scaleKey?)`, `pos.width`, `pos.height`, `pos.scale(key)` (CSS pixels relative to the plotting area)       | Re-run on zoom and resize. Not on cursor moves.                                                                                                                                                                           |
+| `bus`      | The plugin bus: cursor state, focus, your plugins' messages                                                                                                      | A reactive store, updated field by field.                                                                                                                                                                                 |
+| `cursor()` | This chart's cursor (`idx`, `xValue`, `position`), or `undefined` while the pointer is not over a data point. Shorthand for `bus.data.cursor.state[u().root.id]` | Re-runs as the cursor moves. Waits for the chart, like `u()`.                                                                                                                                                             |
+| `status()` | Where the chart's async inputs stand: `"loading"`, `"updating"`, `"error"` or `"ready"` (see [Loading overlay](#loading-overlay))                                | Re-runs when that changes. Never waits.                                                                                                                                                                                   |
 
 Destructure once: every property stays correct for the component's lifetime, including when the chart is recreated. `useUplot()` works anywhere inside `<SolidUplot>` and throws outside it.
 
-**Before the chart exists.** uPlot is created after the first render, in the browser. Reads of `u()`, `data()` and `pos` wait for it, the Solid 2 way: the nearest `<Loading>` shows its fallback meanwhile. `bus` and `status()` never wait.
+**Before the chart exists.** uPlot is created after the first render, in the browser. Reads of `u()`, `data()`, `pos` and `cursor()` wait for it, the Solid 2 way: the nearest `<Loading>` shows its fallback meanwhile. `bus` and `status()` never wait.
 
 ```tsx
 import { Loading } from "solid-js";
@@ -343,11 +344,22 @@ const MyTooltip = (props: { idx: number }) => {
 - Shows while the cursor is over a data point and follows it.
 - Sits next to the cursor at `placement` (`"top-left"` by default, `"top-right"`, `"bottom-left"`, `"bottom-right"`) and flips to stay in the viewport. It renders in the chart's root, so it isn't clipped to the plotting area, and ignores the pointer.
 - `fixed` positions it in viewport coordinates, for charts in dialogs and other fixed contexts. `onPositionCalculated` adjusts or replaces the position.
-- Children: a function of the cursor (`idx`, `xValue`, `position`; always defined while the tooltip shows) or plain JSX that reads `useUplot()`.
+- Children: a function of the cursor (`idx`, `xValue`, `position`; always defined while the tooltip shows) or plain JSX that reads `useUplot()`. Inside the tooltip, `useUplot().cursor()` is always defined too, so content can skip the prop:
+
+```tsx
+const MyTooltip = () => {
+  const { cursor, data } = useUplot();
+  return <div>{data()[1][cursor()!.idx]}</div>;
+};
+
+<TooltipOverlay>
+  <MyTooltip />
+</TooltipOverlay>;
+```
 
 #### Events under the crosshair
 
-The tooltip's cursor comes from the bus: it is `bus.data.cursor.state[u().root.id]`, narrowed to defined while the tooltip shows. Any chart child can read it there, not only the tooltip. Event markers that light up as the crosshair reaches them, and a tooltip that lists the events under it, read the same cursor:
+The tooltip's cursor is `useUplot().cursor()`, narrowed to defined while the tooltip shows. Any chart child can read it, not only the tooltip. Event markers that light up as the crosshair reaches them, and a tooltip that lists the events under it, read the same cursor:
 
 ```tsx
 import { For } from "solid-js";
@@ -360,10 +372,10 @@ const events = [
 
 /** True while this chart's crosshair is within 6px of x value `x`. */
 const useNearCursor = () => {
-  const { u, pos, bus } = useUplot();
+  const { cursor, pos } = useUplot();
   return (x: number) => {
-    const cursor = bus.data.cursor.state[u().root.id];
-    return cursor != null && Math.abs(pos.x(x) - cursor.position.left) <= 6;
+    const current = cursor();
+    return current != null && Math.abs(pos.x(x) - current.position.left) <= 6;
   };
 };
 
@@ -1178,9 +1190,9 @@ const MyTooltip = (props: { idx: number }) => {
 };
 
 const MyLegend = () => {
-  const { u, bus } = useUplot();
+  const { u, cursor } = useUplot();
   // Dim the legend while the cursor is over the chart
-  const hovered = () => bus.data.cursor.state[u().root.id]?.visible;
+  const hovered = () => cursor()?.visible;
 
   return (
     <div
@@ -1366,14 +1378,14 @@ const SyncedCharts = () => {
 
 The content components no longer receive props from a plugin; they read the chart with `useUplot()`:
 
-| Plugin content prop             | In a component                                                            |
-| ------------------------------- | ------------------------------------------------------------------------- |
-| `props.u`                       | `const { u } = useUplot()`, then `u()`                                    |
-| `props.u.data[i][idx]`          | `data()[i][idx]`, which also re-runs on data updates (`u.data` did not)   |
-| `props.cursor` (tooltip)        | the accessor a function child receives: `cursor().idx`, `cursor().xValue` |
-| `props.seriesData`              | `getSeriesData(u())` from `@dschz/solid-uplot/utils`                      |
-| `props.bus` (legend)            | `const { bus } = useUplot()`                                              |
-| `props.focusedSeries` (tooltip) | `bus.data.focusSeries`                                                    |
+| Plugin content prop             | In a component                                                                                       |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `props.u`                       | `const { u } = useUplot()`, then `u()`                                                               |
+| `props.u.data[i][idx]`          | `data()[i][idx]`, which also re-runs on data updates (`u.data` did not)                              |
+| `props.cursor` (tooltip)        | the accessor a function child receives (`cursor().idx`, `cursor().xValue`), or `useUplot().cursor()` |
+| `props.seriesData`              | `getSeriesData(u())` from `@dschz/solid-uplot/utils`                                                 |
+| `props.bus` (legend)            | `const { bus } = useUplot()`                                                                         |
+| `props.focusedSeries` (tooltip) | `bus.data.focusSeries`                                                                               |
 
 Showing or hiding them no longer recreates the chart: wrap them in `<Show>` instead of changing `plugins`.
 

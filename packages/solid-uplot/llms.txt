@@ -161,7 +161,7 @@ const Value = (props: { idx: number }) => {
 </SolidUplot>;
 ```
 
-- `useUplot()` (inside `<SolidUplot>` only; throws elsewhere) returns `{ u, data, pos, bus, status }`,
+- `useUplot()` (inside `<SolidUplot>` only; throws elsewhere) returns `{ u, data, pos, bus, cursor, status }`,
   safe to destructure once:
   - `u()`: the current uPlot instance; the accessor changes on (re)creation. The instance is NOT
     reactive: `u().data` / `u().scales` reads never re-run a computation.
@@ -169,8 +169,11 @@ const Value = (props: { idx: number }) => {
   - `pos.x(v)`, `pos.y(v, scaleKey = "y")`, `pos.width`, `pos.height`, `pos.scale(key)`: CSS px
     relative to the plotting area; re-run on zoom/resize, never on cursor moves.
   - `bus`: the plugin bus (cursor state, focus). Never waits; follows a `pluginBus` change.
+  - `cursor()`: this chart's `CursorData` (`idx`, `xValue`, `position`), `undefined` while the
+    pointer is not over a data point. Shorthand for `bus.data.cursor.state[u().root.id]`; waits
+    for the chart. Always defined inside `<TooltipOverlay>` content (`cursor()!.idx`).
   - `status()`: where the async inputs stand (see Async props). Never waits.
-- Reads of `u()`, `data()`, `pos` WAIT until uPlot exists (Solid 2 async: the nearest
+- Reads of `u()`, `data()`, `pos`, `cursor()` WAIT until uPlot exists (Solid 2 async: the nearest
   `<Loading>` shows its fallback). `<SolidUplot>` wraps its children in `<Loading>`; a child that
   reads the chart without its own `<Loading>` holds back its siblings until the chart exists.
   `<TooltipOverlay>`, `<LegendOverlay>`, `<Overlay>` and the annotations have their own boundary. A
@@ -180,7 +183,7 @@ const Value = (props: { idx: number }) => {
   `"bottom-right"`, flipped to stay in the viewport), `fixed` (dialogs/modals),
   `onPositionCalculated(pos, placement)`, `id`, `class`, `style`, `zIndex` (20). Children:
   `{(cursor) => ...}` (`cursor()` = `CursorData`, defined while shown) or plain JSX. That cursor
-  is `bus.data.cursor.state[u().root.id]`; any chart child can read it there. Events under the
+  is `useUplot().cursor()`; any chart child can read it. Events under the
   crosshair (a `<Marker>` that lights up, a tooltip that lists it): compare in pixels,
   `Math.abs(pos.x(event.x) - cursor.position.left) <= 6`, never `event.x === cursor.xValue`
   (`xValue` is the nearest sample's x). `pos` follows zoom, so it stays right under a still cursor.
