@@ -1,5 +1,30 @@
 # @dschz/solid-uplot
 
+## 1.3.0
+
+### Minor Changes
+
+- 31e03d4: Rename `<Tooltip>` and `<Legend>` to `<TooltipOverlay>` and `<LegendOverlay>` (and their props types to `TooltipOverlayProps` and `LegendOverlayProps`), to match `<Overlay>` and `<LoadingOverlay>`. Every component that places content over the chart is now an `*Overlay`, the deprecated `tooltip()` and `legend()` plugins no longer differ from the components by case alone, and `Tooltip` and `Legend` are free for your own content components:
+
+  ```tsx
+  <TooltipOverlay>{(cursor) => <Tooltip idx={cursor().idx} />}</TooltipOverlay>
+  ```
+
+  The old names (`Tooltip`, `Legend`, `TooltipComponentProps`, `LegendComponentProps`) are still exported as deprecated aliases of the same components and types, so existing code keeps working. They will be removed in 2.0.
+
+- 31e03d4: Add `useUplot().cursor()`: this chart's cursor (`idx`, `xValue`, `position`), or `undefined` while the pointer is not over a data point. It is a shorthand for `bus.data.cursor.state[u().root.id]`, so any chart child can follow the cursor without the bus lookup. Inside `<TooltipOverlay>` it is always defined, so tooltip content can read it directly instead of taking the cursor as a prop:
+
+  ```tsx
+  const Tooltip = () => {
+    const { cursor, data } = useUplot();
+    return <div>{data()[1][cursor()!.idx]}</div>;
+  };
+
+  <TooltipOverlay>
+    <Tooltip />
+  </TooltipOverlay>;
+  ```
+
 ## 1.2.1
 
 ### Patch Changes
