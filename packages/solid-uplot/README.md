@@ -14,6 +14,8 @@
 
 > 💹 SolidJS wrapper for [uPlot](https://github.com/leeoniya/uPlot) — an ultra-fast, small footprint charting library for time-series data.
 
+**[Open the live playground →](https://dsnchz.github.io/solid-uplot/)**
+
 ## ✨ Features
 
 - ✅ Fully reactive SolidJS 2.0 wrapper around uPlot
@@ -45,9 +47,9 @@ The [JSR package](https://jsr.io/@dschz/solid-uplot) (`npx jsr add @dschz/solid-
 
 ## 🎮 Live Demo
 
-This repo ships with a **live, running playground** — a full showcase of every feature in the library. It's the fastest way to see `solid-uplot` in action and explore real, working examples of charts, plugins, responsive sizing, and external integrations.
+The **[live playground](https://dsnchz.github.io/solid-uplot/)** is a full showcase of every feature in the library. It's the fastest way to see `solid-uplot` in action and explore real, working examples of charts, plugins, responsive sizing, and external integrations. It's deployed from `main`, so it shows the latest code.
 
-### Running the Playground
+### Running the Playground Locally
 
 ```bash
 git clone https://github.com/dsnchz/solid-uplot.git
