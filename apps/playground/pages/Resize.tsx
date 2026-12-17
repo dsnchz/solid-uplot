@@ -58,38 +58,35 @@ export const Resize: Component = () => {
       {/* Summary */}
       <div class="mb-8 rounded-lg border border-blue-200 bg-blue-50 p-6">
         <p class="mb-3 text-gray-700">
-          SolidUplot supports several approaches to chart sizing, each suited to
-          different layout scenarios. Understanding when to use each pattern
-          will help you build responsive, well-behaved chart layouts.
+          SolidUplot supports several approaches to chart sizing, each suited to different layout
+          scenarios. Understanding when to use each pattern will help you build responsive,
+          well-behaved chart layouts.
         </p>
         <ul class="list-inside list-disc space-y-1 text-sm text-gray-600">
           <li>
             <strong>Fixed Size</strong> — Pass explicit{" "}
             <code class="rounded bg-blue-100 px-1">width</code> and{" "}
-            <code class="rounded bg-blue-100 px-1">height</code> props. The
-            chart renders at exactly those dimensions and re-renders when they
-            change.
+            <code class="rounded bg-blue-100 px-1">height</code> props. The chart renders at exactly
+            those dimensions and re-renders when they change.
           </li>
           <li>
             <strong>Auto Resize</strong> — Set the{" "}
-            <code class="rounded bg-blue-100 px-1">autoResize</code> prop. The
-            chart uses a ResizeObserver to automatically fill its container. The
-            container must have defined dimensions (explicit height/width, flex
-            layout, grid layout, etc.).
+            <code class="rounded bg-blue-100 px-1">autoResize</code> prop. The chart uses a
+            ResizeObserver to automatically fill its container. The container must have defined
+            dimensions (explicit height/width, flex layout, grid layout, etc.).
           </li>
           <li>
-            <strong>Container-Driven</strong> — Measure the parent container and
-            pass dimensions to the chart explicitly. Use{" "}
-            <code class="rounded bg-blue-100 px-1">{"<AutoSizer>"}</code> for a
-            render prop approach, or{" "}
-            <code class="rounded bg-blue-100 px-1">createElementSize</code> for
-            a ref-based primitive without a wrapper component.
+            <strong>Container-Driven</strong> — Measure the parent container and pass dimensions to
+            the chart explicitly. Use <code class="rounded bg-blue-100 px-1">{"<AutoSizer>"}</code>{" "}
+            for a render prop approach, or{" "}
+            <code class="rounded bg-blue-100 px-1">createElementSize</code> for a ref-based
+            primitive without a wrapper component.
           </li>
           <li>
             <strong>Manual Resize</strong> — Combine{" "}
-            <code class="rounded bg-blue-100 px-1">{"<AutoSizer>"}</code> with a
-            CSS <code class="rounded bg-blue-100 px-1">resize: both</code>{" "}
-            container to let users drag to resize the chart interactively.
+            <code class="rounded bg-blue-100 px-1">{"<AutoSizer>"}</code> with a CSS{" "}
+            <code class="rounded bg-blue-100 px-1">resize: both</code> container to let users drag
+            to resize the chart interactively.
           </li>
         </ul>
       </div>
@@ -98,8 +95,8 @@ export const Resize: Component = () => {
       <div class="mb-8 rounded-lg border border-gray-200 bg-white p-6">
         <h2 class="mb-4 text-xl font-semibold">Fixed Size</h2>
         <p class="mb-3 text-sm text-gray-600">
-          Chart has explicit width/height props. Adjust the controls below to
-          change the chart size directly.
+          Chart has explicit width/height props. Adjust the controls below to change the chart size
+          directly.
         </p>
 
         <div class="mb-4 grid max-w-md grid-cols-1 gap-4 md:grid-cols-2">
@@ -162,19 +159,15 @@ export const Resize: Component = () => {
       <div class="mb-8 rounded-lg border border-gray-200 bg-white p-6">
         <h2 class="mb-4 text-xl font-semibold">Auto Resize</h2>
         <p class="mb-3 text-sm text-gray-600">
-          Chart uses a ResizeObserver to automatically fill its container.
-          Enable this via the{" "}
-          <code class="rounded bg-gray-100 px-1 text-xs">autoResize</code> prop.
-          The container must have defined dimensions — the chart fills whatever
-          space it provides.
+          Chart uses a ResizeObserver to automatically fill its container. Enable this via the{" "}
+          <code class="rounded bg-gray-100 px-1 text-xs">autoResize</code> prop. The container must
+          have defined dimensions — the chart fills whatever space it provides.
         </p>
         <p class="mb-4 text-sm text-gray-600">
-          When <code class="rounded bg-gray-100 px-1 text-xs">autoResize</code>{" "}
-          is enabled, the{" "}
+          When <code class="rounded bg-gray-100 px-1 text-xs">autoResize</code> is enabled, the{" "}
           <code class="rounded bg-gray-100 px-1 text-xs">width</code> and{" "}
-          <code class="rounded bg-gray-100 px-1 text-xs">height</code> props are
-          ignored. The chart dimensions are determined entirely by the
-          container.
+          <code class="rounded bg-gray-100 px-1 text-xs">height</code> props are ignored. The chart
+          dimensions are determined entirely by the container.
         </p>
 
         <div class="space-y-6">
@@ -182,10 +175,9 @@ export const Resize: Component = () => {
           <div>
             <h3 class="mb-2 text-lg font-medium">Sized Container</h3>
             <p class="mb-3 text-sm text-gray-600">
-              The container below has an explicit height (400px). The chart
-              fills the available space, including accounting for child content
-              placed above it. Try resizing your browser window to see the width
-              adapt.
+              The container below has an explicit height (400px). The chart fills the available
+              space, including accounting for child content placed above it. Try resizing your
+              browser window to see the width adapt.
             </p>
 
             <div
@@ -230,9 +222,8 @@ export const Resize: Component = () => {
           <div>
             <h3 class="mb-2 text-lg font-medium">Unsized Container</h3>
             <p class="mb-3 text-sm text-gray-600">
-              The container below has <strong>no explicit height</strong>.
-              Notice how the child content bar is visible but the chart itself
-              has collapsed to 0px.
+              The container below has <strong>no explicit height</strong>. Notice how the child
+              content bar is visible but the chart itself has collapsed to 0px.
             </p>
 
             <div class="mb-4 border-2 border-dashed border-blue-300 p-4">
@@ -264,26 +255,17 @@ export const Resize: Component = () => {
             </div>
 
             <div class="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm">
-              <p class="mb-2 font-medium text-amber-800">
-                Why did the chart collapse?
-              </p>
+              <p class="mb-2 font-medium text-amber-800">Why did the chart collapse?</p>
               <p class="mb-2 text-amber-700">
-                <code class="rounded bg-amber-100 px-1 text-xs">
-                  autoResize
-                </code>{" "}
-                means "fill the container." If the container has no defined
-                height, the chart has no height to fill — so it collapses to
-                0px. In development mode, a console warning is logged to help
+                <code class="rounded bg-amber-100 px-1 text-xs">autoResize</code> means "fill the
+                container." If the container has no defined height, the chart has no height to fill
+                — so it collapses to 0px. In development mode, a console warning is logged to help
                 identify this issue.
               </p>
               <p class="text-amber-700">
-                <strong>Fix:</strong> Give the container an explicit height
-                (e.g.{" "}
-                <code class="rounded bg-amber-100 px-1 text-xs">
-                  height: 400px
-                </code>
-                ), or place it within a flex/grid layout that provides height.
-                See the{" "}
+                <strong>Fix:</strong> Give the container an explicit height (e.g.{" "}
+                <code class="rounded bg-amber-100 px-1 text-xs">height: 400px</code>
+                ), or place it within a flex/grid layout that provides height. See the{" "}
                 <a
                   href={withBase("/dashboard-layout")}
                   class="font-medium text-amber-900 underline"
@@ -308,10 +290,9 @@ export const Resize: Component = () => {
       <div class="mb-8 rounded-lg border border-gray-200 bg-white p-6">
         <h2 class="mb-4 text-xl font-semibold">Container-Driven Sizing</h2>
         <p class="mb-4 text-gray-600">
-          External components measure container size and provide dimensions to
-          charts. Two approaches are demonstrated below:{" "}
-          <code class="rounded bg-gray-100 px-1 text-xs">{"<AutoSizer>"}</code>{" "}
-          from{" "}
+          External components measure container size and provide dimensions to charts. Two
+          approaches are demonstrated below:{" "}
+          <code class="rounded bg-gray-100 px-1 text-xs">{"<AutoSizer>"}</code> from{" "}
           <a
             href="https://www.npmjs.com/package/@dschz/solid-auto-sizer"
             target="_blank"
@@ -321,10 +302,7 @@ export const Resize: Component = () => {
             @dschz/solid-auto-sizer
           </a>{" "}
           uses a render prop pattern, while{" "}
-          <code class="rounded bg-gray-100 px-1 text-xs">
-            createElementSize
-          </code>{" "}
-          from{" "}
+          <code class="rounded bg-gray-100 px-1 text-xs">createElementSize</code> from{" "}
           <a
             href="https://www.npmjs.com/package/@solid-primitives/resize-observer"
             target="_blank"
@@ -341,11 +319,9 @@ export const Resize: Component = () => {
           <div>
             <h3 class="mb-2 text-lg font-medium">AutoSizer</h3>
             <p class="mb-3 text-sm text-gray-600">
-              Wraps the chart in a measuring container and provides width/height
-              via render prop. AutoSizer measures the{" "}
-              <strong>content area</strong> of its parent (excluding padding and
-              border), so the chart fits perfectly. Adjust the container size
-              below.
+              Wraps the chart in a measuring container and provides width/height via render prop.
+              AutoSizer measures the <strong>content area</strong> of its parent (excluding padding
+              and border), so the chart fits perfectly. Adjust the container size below.
             </p>
 
             <div class="mb-4 grid max-w-md grid-cols-1 gap-4 md:grid-cols-2">
@@ -359,9 +335,7 @@ export const Resize: Component = () => {
                   max="800"
                   step="50"
                   value={autoSizerWidth()}
-                  onInput={(e) =>
-                    setAutoSizerWidth(Number(e.currentTarget.value))
-                  }
+                  onInput={(e) => setAutoSizerWidth(Number(e.currentTarget.value))}
                   class="w-full"
                 />
               </div>
@@ -375,9 +349,7 @@ export const Resize: Component = () => {
                   max="500"
                   step="50"
                   value={autoSizerHeight()}
-                  onInput={(e) =>
-                    setAutoSizerHeight(Number(e.currentTarget.value))
-                  }
+                  onInput={(e) => setAutoSizerHeight(Number(e.currentTarget.value))}
                   class="w-full"
                 />
               </div>
@@ -423,18 +395,11 @@ export const Resize: Component = () => {
           <div>
             <h3 class="mb-2 text-lg font-medium">createElementSize</h3>
             <p class="mb-3 text-sm text-gray-600">
-              Observes a container via ref and returns reactive dimensions — no
-              wrapper component needed. Since{" "}
-              <code class="rounded bg-gray-100 px-1 text-xs">
-                createElementSize
-              </code>{" "}
-              uses{" "}
-              <code class="rounded bg-gray-100 px-1 text-xs">
-                getBoundingClientRect()
-              </code>{" "}
-              (which measures the <strong>border box</strong> including
-              padding), the ref should point to an inner element with no padding
-              or border. Adjust the container size below.
+              Observes a container via ref and returns reactive dimensions — no wrapper component
+              needed. Since <code class="rounded bg-gray-100 px-1 text-xs">createElementSize</code>{" "}
+              uses <code class="rounded bg-gray-100 px-1 text-xs">getBoundingClientRect()</code>{" "}
+              (which measures the <strong>border box</strong> including padding), the ref should
+              point to an inner element with no padding or border. Adjust the container size below.
             </p>
 
             <div class="mb-4 grid max-w-md grid-cols-1 gap-4 md:grid-cols-2">
@@ -448,9 +413,7 @@ export const Resize: Component = () => {
                   max="800"
                   step="50"
                   value={elementSizeWidth()}
-                  onInput={(e) =>
-                    setElementSizeWidth(Number(e.currentTarget.value))
-                  }
+                  onInput={(e) => setElementSizeWidth(Number(e.currentTarget.value))}
                   class="w-full"
                 />
               </div>
@@ -464,9 +427,7 @@ export const Resize: Component = () => {
                   max="500"
                   step="50"
                   value={elementSizeHeight()}
-                  onInput={(e) =>
-                    setElementSizeHeight(Number(e.currentTarget.value))
-                  }
+                  onInput={(e) => setElementSizeHeight(Number(e.currentTarget.value))}
                   class="w-full"
                 />
               </div>
@@ -523,8 +484,8 @@ const size = createElementSize(() => container);
       <div class="mb-8 rounded-lg border border-gray-200 bg-white p-6">
         <h2 class="mb-4 text-xl font-semibold">Manual Resize</h2>
         <p class="mb-3 text-sm text-gray-600">
-          Drag the bottom-right corner to manually resize the container. The
-          chart adapts automatically via AutoSizer.
+          Drag the bottom-right corner to manually resize the container. The chart adapts
+          automatically via AutoSizer.
         </p>
         <div
           class="mb-4 overflow-auto border-2 border-dashed border-indigo-300 p-4"
@@ -589,10 +550,7 @@ const size = createElementSize(() => container);
               <tr class="border-b border-gray-100">
                 <td class="px-3 py-2 font-medium">API Complexity</td>
                 <td class="px-3 py-2">
-                  Simple:{" "}
-                  <code class="rounded bg-gray-100 px-1">
-                    {"autoResize={true}"}
-                  </code>
+                  Simple: <code class="rounded bg-gray-100 px-1">{"autoResize={true}"}</code>
                 </td>
                 <td class="px-3 py-2">More complex: Render prop pattern</td>
               </tr>
@@ -620,8 +578,7 @@ const size = createElementSize(() => container);
                 <td class="px-3 py-2 font-medium">DOM Overhead</td>
                 <td class="px-3 py-2">None</td>
                 <td class="px-3 py-2">
-                  AutoSizer adds a wrapper{" "}
-                  <code class="rounded bg-gray-100 px-1">{"<div>"}</code>;
+                  AutoSizer adds a wrapper <code class="rounded bg-gray-100 px-1">{"<div>"}</code>;
                   createElementSize does not
                 </td>
               </tr>
@@ -634,8 +591,7 @@ const size = createElementSize(() => container);
                 <td class="px-3 py-2 font-medium">Options</td>
                 <td class="px-3 py-2">Built-in (single prop)</td>
                 <td class="px-3 py-2">
-                  AutoSizer (render prop) or createElementSize (ref-based
-                  primitive)
+                  AutoSizer (render prop) or createElementSize (ref-based primitive)
                 </td>
               </tr>
             </tbody>

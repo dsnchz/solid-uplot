@@ -7,8 +7,8 @@ export const Home: Component = () => {
     <div class="container mx-auto max-w-4xl p-8">
       <h1 class="mb-8 text-4xl font-bold">SolidUplot</h1>
       <p class="mb-4 text-lg text-gray-600">
-        A SolidJS wrapper for uPlot — an ultra-fast, small footprint charting
-        library for time-series data.
+        A SolidJS wrapper for uPlot — an ultra-fast, small footprint charting library for
+        time-series data.
       </p>
       <div class="mb-8 flex gap-4">
         <a
