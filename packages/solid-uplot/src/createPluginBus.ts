@@ -1,6 +1,7 @@
 import { createStore, type Owner, type Store, type StoreSetter } from "solid-js";
 
 import type { CursorPluginMessageBus } from "./cursor.ts";
+import type { SelectionPluginMessageBus } from "./selection.ts";
 
 /** Exact mirror of solid-js's internal NoFn constraint (not re-exported from solid-js) */
 // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
@@ -13,17 +14,23 @@ type NoFn<T> = T extends Function ? never : T;
 export type VoidStruct = Record<string, unknown>;
 
 /**
+ * The slices every bus carries: the built-in cursor and selection state.
+ * @internal
+ */
+type BuiltInMessageBus = CursorPluginMessageBus & SelectionPluginMessageBus;
+
+/**
  * A SolidUplot plugin bus: a Solid store shared by the plugins of one or more charts.
  * `setData` is Solid 2.0's draft setter: `bus.setData((s) => { s.myPlugin = { value: 1 }; })`.
  *
  * Every bus carries the built-in cursor state (`data.cursor`, see {@link CursorPluginMessageBus})
- * on top of `T`.
+ * and selection state (`data.selection`, see {@link SelectionPluginMessageBus}) on top of `T`.
  *
  * @template T - Your plugins' message types, e.g. `FocusSeriesPluginMessageBus & MyPluginMessageBus`
  */
 export type SolidUplotPluginBus<T extends VoidStruct = VoidStruct> = {
-  readonly data: Store<T & CursorPluginMessageBus>;
-  readonly setData: StoreSetter<T & CursorPluginMessageBus>;
+  readonly data: Store<T & BuiltInMessageBus>;
+  readonly setData: StoreSetter<T & BuiltInMessageBus>;
 };
 
 /**
@@ -31,7 +38,8 @@ export type SolidUplotPluginBus<T extends VoidStruct = VoidStruct> = {
  *
  * This store acts as a message bus, allowing plugins to publish and subscribe to typed
  * messages based on agreed-upon keys (e.g., `tooltip`, `highlight`). It is seeded with the
- * built-in cursor state, so `bus.data.cursor` is always defined.
+ * built-in cursor and selection state, so `bus.data.cursor` and `bus.data.selection` are always
+ * defined.
  *
  * A chart without a `pluginBus` prop creates its own bus. Create one yourself to share it
  * between charts (synced tooltips and focus) or to read and write it from outside a chart.
@@ -51,14 +59,15 @@ export type SolidUplotPluginBus<T extends VoidStruct = VoidStruct> = {
  * ```
  */
 export const createPluginBus = <T extends VoidStruct = VoidStruct>(
-  initialData: Omit<T, keyof CursorPluginMessageBus> & Partial<CursorPluginMessageBus> = {} as T,
+  initialData: Omit<T, keyof BuiltInMessageBus> & Partial<BuiltInMessageBus> = {} as T,
 ): SolidUplotPluginBus<T> => {
   // T extends VoidStruct so it can never itself be a function; TS just cannot
   // prove that for a bare generic, hence the NoFn cast.
-  const [data, setData] = createStore<T & CursorPluginMessageBus>({
+  const [data, setData] = createStore<T & BuiltInMessageBus>({
     cursor: { state: {} },
+    selection: { state: {} },
     ...initialData,
-  } as NoFn<T & CursorPluginMessageBus>);
+  } as NoFn<T & BuiltInMessageBus>);
   return { data, setData };
 };
 

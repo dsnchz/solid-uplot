@@ -12,6 +12,7 @@ import { MultiPlotPage } from "./pages/MultiPlot";
 import { OverlaysPage } from "./pages/Overlays";
 import { PluginsPage } from "./pages/Plugins";
 import { Resize } from "./pages/Resize";
+import { SelectionPage } from "./pages/Selection";
 import { Streaming } from "./pages/Streaming";
 import { TooltipDialogPage } from "./pages/TooltipDialog";
 import { Sidebar } from "./Sidebar";
@@ -26,6 +27,7 @@ const Router = createRouter({
     { path: "/streaming", component: Streaming },
     { path: "/multi-plot", component: MultiPlotPage },
     { path: "/overlays", component: OverlaysPage },
+    { path: "/selection", component: SelectionPage },
     { path: "/async-data", component: AsyncDataPage },
     { path: "/children-placement", component: ChildrenPlacementPlayground },
     { path: "/resize", component: Resize },

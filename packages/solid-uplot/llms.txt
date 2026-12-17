@@ -167,7 +167,8 @@ const Value = () => {
 </SolidUplot>;
 ```
 
-- `useUplot()` (inside `<SolidUplot>` only; throws elsewhere) returns `{ u, data, pos, bus, cursor, status }`,
+- `useUplot()` (inside `<SolidUplot>` only; throws elsewhere) returns
+  `{ u, data, pos, bus, cursor, selection, clearSelection, status }`,
   safe to destructure once:
   - `u()`: the current uPlot instance; the accessor changes on (re)creation. The instance is NOT
     reactive: `u().data` / `u().scales` reads never re-run a computation.
@@ -178,8 +179,16 @@ const Value = () => {
   - `cursor()`: this chart's `CursorData` (`idx`, `xValue`, `position`), `undefined` while the
     pointer is not over a data point. Shorthand for `bus.data.cursor.state[u().root.id]`; waits
     for the chart. Always defined inside `<TooltipOverlay>` content (`cursor()!.idx`).
+  - `selection()`: this chart's drag-select rectangle, `undefined` when there is none:
+    `{ dragging, x: { min, max }, y?: { [scaleKey]: { min, max } }, left, top, width, height }`
+    (data values; CSS px relative to the plotting area). By default a drag zooms and the rectangle
+    exists only while dragging; `cursor={{ drag: { setScale: false } }}` keeps it (drag selects).
+    The data range is the source of truth: a resize or zoom redraws it over the same values. Clears
+    on double-click and `clearSelection()`. Shorthand for `bus.data.selection.state[u().root.id]`;
+    waits for the chart. Hovering without a drag costs nothing.
+  - `clearSelection()`: clears the rectangle and `selection()`; a no-op before the chart exists.
   - `status()`: where the async inputs stand (see Async props). Never waits.
-- Reads of `u()`, `data()`, `pos`, `cursor()` WAIT until uPlot exists (Solid 2 async: the nearest
+- Reads of `u()`, `data()`, `pos`, `cursor()`, `selection()` WAIT until uPlot exists (Solid 2 async: the nearest
   `<Loading>` shows its fallback). `<SolidUplot>` wraps its children in `<Loading>`; a child that
   reads the chart without its own `<Loading>` holds back its siblings until the chart exists.
   `<TooltipOverlay>`, `<LegendOverlay>`, `<Overlay>` and the annotations have their own boundary. A
@@ -227,7 +236,8 @@ const bus = createPluginBus<FocusSeriesPluginMessageBus>(); // cursor state is b
 ```
 
 - `createPluginBus<T>(initial?)` returns `{ data, setData }`: a Solid store typed
-  `T & CursorPluginMessageBus`, seeded with `cursor: { state: {} }`. `setData` is the Solid 2.0
+  `T & CursorPluginMessageBus & SelectionPluginMessageBus`, seeded with `cursor: { state: {} }` and
+  `selection: { state: {} }`. `setData` is the Solid 2.0
   draft setter: `bus.setData((s) => { s.focusSeries = { sourceId, targets }; })`. The 1.x path
   form `setData("focusSeries", ...)` does not exist. Compose your message types with `&`; never
   add `CursorPluginMessageBus`, it is always included.
