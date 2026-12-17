@@ -1,16 +1,18 @@
 import { type Component } from "solid-js";
 
+import { withBase } from "../paths";
+
 export const Home: Component = () => {
   return (
     <div class="container mx-auto max-w-4xl p-8">
       <h1 class="mb-8 text-4xl font-bold">SolidUplot</h1>
       <p class="mb-4 text-lg text-gray-600">
-        A SolidJS wrapper for uPlot — an ultra-fast, small footprint charting library for
-        time-series data.
+        A SolidJS wrapper for uPlot — an ultra-fast, small footprint charting
+        library for time-series data.
       </p>
       <div class="mb-8 flex gap-4">
         <a
-          href="/examples"
+          href={withBase("/examples")}
           class="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
         >
           View Examples

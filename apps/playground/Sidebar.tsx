@@ -1,5 +1,7 @@
 import { type Component, createSignal, For } from "solid-js";
 
+import { withBase } from "./paths";
+
 type NavItem = {
   href: string;
   label: string;
@@ -10,13 +12,41 @@ const navItems: NavItem[] = [
   { href: "/", label: "Home", description: "Getting started" },
   { href: "/examples", label: "Examples", description: "Basic chart examples" },
   { href: "/plugins", label: "Plugins", description: "Plugin system showcase" },
-  { href: "/tooltip-dialog", label: "Tooltip Dialog", description: "Tooltip in dialog context" },
-  { href: "/legend-showcase", label: "Legend Showcase", description: "<LegendOverlay> examples" },
-  { href: "/streaming", label: "Streaming", description: "Real-time data updates" },
-  { href: "/multi-plot", label: "Multi Plot", description: "Multiple synchronized charts" },
-  { href: "/overlays", label: "Overlays", description: "Data-positioned UI (prototype)" },
-  { href: "/selection", label: "Selection", description: "Drag-select as state" },
-  { href: "/async-data", label: "Async Data", description: "Loading overlay, refetches" },
+  {
+    href: "/tooltip-dialog",
+    label: "Tooltip Dialog",
+    description: "Tooltip in dialog context",
+  },
+  {
+    href: "/legend-showcase",
+    label: "Legend Showcase",
+    description: "<LegendOverlay> examples",
+  },
+  {
+    href: "/streaming",
+    label: "Streaming",
+    description: "Real-time data updates",
+  },
+  {
+    href: "/multi-plot",
+    label: "Multi Plot",
+    description: "Multiple synchronized charts",
+  },
+  {
+    href: "/overlays",
+    label: "Overlays",
+    description: "Data-positioned UI (prototype)",
+  },
+  {
+    href: "/selection",
+    label: "Selection",
+    description: "Drag-select as state",
+  },
+  {
+    href: "/async-data",
+    label: "Async Data",
+    description: "Loading overlay, refetches",
+  },
   {
     href: "/children-placement",
     label: "Children Placement",
@@ -29,9 +59,6 @@ const navItems: NavItem[] = [
     description: "Realistic flex layout demo",
   },
 ];
-
-/** An app path under the deployed base: "/solid-uplot/streaming" on GitHub Pages. */
-const withBase = (path: string) => import.meta.env.BASE_URL + path.slice(1);
 
 export const Sidebar: Component = () => {
   const [isCollapsed, setIsCollapsed] = createSignal(false);
@@ -52,7 +79,12 @@ export const Sidebar: Component = () => {
               class="mx-auto rounded-md p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
               title="Expand sidebar"
             >
-              <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg
+                class="h-5 w-5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
                 <path
                   stroke-linecap="round"
                   stroke-linejoin="round"
@@ -71,7 +103,12 @@ export const Sidebar: Component = () => {
                 class="ml-auto rounded-md p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
                 title="Collapse sidebar"
               >
-                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg
+                  class="h-5 w-5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
                   <path
                     stroke-linecap="round"
                     stroke-linejoin="round"
@@ -85,7 +122,12 @@ export const Sidebar: Component = () => {
         </div>
 
         {/* Navigation */}
-        <nav class={["flex-1 overflow-y-auto py-4", isCollapsed() ? "px-2" : "px-4"]}>
+        <nav
+          class={[
+            "flex-1 overflow-y-auto py-4",
+            isCollapsed() ? "px-2" : "px-4",
+          ]}
+        >
           <ul class={isCollapsed() ? "space-y-1" : "space-y-2"}>
             <For each={navItems}>
               {(item) => (
@@ -99,11 +141,19 @@ export const Sidebar: Component = () => {
                     title={isCollapsed() ? item.label : undefined}
                   >
                     <div
-                      class={["transition-all duration-300", isCollapsed() ? "mx-auto" : "mr-3"]}
+                      class={[
+                        "transition-all duration-300",
+                        isCollapsed() ? "mx-auto" : "mr-3",
+                      ]}
                     >
                       {/* Icon based on the page */}
                       {item.href === "/" && (
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg
+                          class="h-5 w-5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
                           <path
                             stroke-linecap="round"
                             stroke-linejoin="round"
@@ -113,7 +163,12 @@ export const Sidebar: Component = () => {
                         </svg>
                       )}
                       {item.href === "/examples" && (
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg
+                          class="h-5 w-5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
                           <path
                             stroke-linecap="round"
                             stroke-linejoin="round"
@@ -123,7 +178,12 @@ export const Sidebar: Component = () => {
                         </svg>
                       )}
                       {item.href === "/plugins" && (
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg
+                          class="h-5 w-5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
                           <path
                             stroke-linecap="round"
                             stroke-linejoin="round"
@@ -133,7 +193,12 @@ export const Sidebar: Component = () => {
                         </svg>
                       )}
                       {item.href === "/tooltip-dialog" && (
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg
+                          class="h-5 w-5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
                           <path
                             stroke-linecap="round"
                             stroke-linejoin="round"
@@ -143,7 +208,12 @@ export const Sidebar: Component = () => {
                         </svg>
                       )}
                       {item.href === "/legend-showcase" && (
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg
+                          class="h-5 w-5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
                           <path
                             stroke-linecap="round"
                             stroke-linejoin="round"
@@ -153,7 +223,12 @@ export const Sidebar: Component = () => {
                         </svg>
                       )}
                       {item.href === "/streaming" && (
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg
+                          class="h-5 w-5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
                           <path
                             stroke-linecap="round"
                             stroke-linejoin="round"
@@ -163,7 +238,12 @@ export const Sidebar: Component = () => {
                         </svg>
                       )}
                       {item.href === "/multi-plot" && (
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg
+                          class="h-5 w-5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
                           <path
                             stroke-linecap="round"
                             stroke-linejoin="round"
@@ -173,7 +253,12 @@ export const Sidebar: Component = () => {
                         </svg>
                       )}
                       {item.href === "/selection" && (
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg
+                          class="h-5 w-5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
                           <path
                             stroke-linecap="round"
                             stroke-linejoin="round"
@@ -183,7 +268,12 @@ export const Sidebar: Component = () => {
                         </svg>
                       )}
                       {item.href === "/overlays" && (
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg
+                          class="h-5 w-5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
                           <path
                             stroke-linecap="round"
                             stroke-linejoin="round"
@@ -193,7 +283,12 @@ export const Sidebar: Component = () => {
                         </svg>
                       )}
                       {item.href === "/async-data" && (
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg
+                          class="h-5 w-5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
                           <path
                             stroke-linecap="round"
                             stroke-linejoin="round"
@@ -203,7 +298,12 @@ export const Sidebar: Component = () => {
                         </svg>
                       )}
                       {item.href === "/children-placement" && (
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg
+                          class="h-5 w-5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
                           <path
                             stroke-linecap="round"
                             stroke-linejoin="round"
@@ -213,7 +313,12 @@ export const Sidebar: Component = () => {
                         </svg>
                       )}
                       {item.href === "/resize" && (
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg
+                          class="h-5 w-5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
                           <path
                             stroke-linecap="round"
                             stroke-linejoin="round"
@@ -223,7 +328,12 @@ export const Sidebar: Component = () => {
                         </svg>
                       )}
                       {item.href === "/dashboard-layout" && (
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg
+                          class="h-5 w-5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
                           <path
                             stroke-linecap="round"
                             stroke-linejoin="round"
@@ -241,7 +351,9 @@ export const Sidebar: Component = () => {
                     >
                       <div class="font-medium">{item.label}</div>
                       {item.description && (
-                        <div class="text-xs text-gray-500">{item.description}</div>
+                        <div class="text-xs text-gray-500">
+                          {item.description}
+                        </div>
                       )}
                     </div>
                   </a>
@@ -252,7 +364,9 @@ export const Sidebar: Component = () => {
         </nav>
 
         {/* Footer */}
-        <div class={["border-t border-gray-200", isCollapsed() ? "p-2" : "p-4"]}>
+        <div
+          class={["border-t border-gray-200", isCollapsed() ? "p-2" : "p-4"]}
+        >
           <a
             href="https://github.com/dsnchz/solid-uplot"
             target="_blank"
@@ -263,7 +377,12 @@ export const Sidebar: Component = () => {
             ]}
             title={isCollapsed() ? "GitHub Repository" : undefined}
           >
-            <div class={["transition-all duration-300", isCollapsed() ? "mx-auto" : "mr-3"]}>
+            <div
+              class={[
+                "transition-all duration-300",
+                isCollapsed() ? "mx-auto" : "mr-3",
+              ]}
+            >
               <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
                 <path
                   fill-rule="evenodd"

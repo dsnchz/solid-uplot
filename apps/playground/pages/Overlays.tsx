@@ -10,10 +10,13 @@ import {
   VLine,
 } from "@dschz/solid-uplot";
 import { type Component, createSignal, For, Show } from "solid-js";
-import type uPlot from "uplot";
+import uPlot from "uplot";
 
 // 24 hours of p95 latency at 5-minute steps, deterministic so the page looks the same each load.
 const START = Date.UTC(2026, 11, 1) / 1000;
+
+/** The axis shows UTC like the title and tooltip; uPlot draws in the browser's timezone otherwise. */
+const utc = (ts: number) => uPlot.tzDate(new Date(ts * 1000), "Etc/UTC");
 const STEP = 300;
 const xs = Array.from({ length: 288 }, (_, i) => START + i * STEP);
 const latency = xs.map((_, i) => {
@@ -176,6 +179,7 @@ export const OverlaysPage: Component = () => {
           width={940}
           height={380}
           scales={{ y: { range: [0, 500] } }}
+          tzDate={utc}
           series={[{}, { label: "p95 latency (ms)", stroke: "#2563eb", width: 2 }]}
           onCreate={(u) => (chart = u)}
         >
