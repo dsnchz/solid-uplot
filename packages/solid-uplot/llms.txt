@@ -79,13 +79,19 @@ DOM: `div.solid-uplot#${id}-root` (flex column) > children + `div.solid-uplot-ch
 
 - `data` change → `u.setData(data, resetScales)` on the live chart.
 - `width` / `height` change → `u.setSize(...)` (only when `autoResize` is off).
-- Any other option (`series`, `axes`, `scales`, `cursor`, `plugins`, `pluginBus`, `autoResize`,
-  `onCursorMove`, ...) → the chart is destroyed and recreated; `onCreate` fires again.
+- A series' `show` change → `u.setSeries(i, { show })`; only series whose `show` prop changed.
+- `onCursorMove` change → the new callback is used from the next move; no new chart.
+- Any other option (`series` labels/styles, `axes`, `scales`, `cursor`, ...), `plugins`, `pluginBus`,
+  `autoResize` → the chart is destroyed and recreated; `onCreate` fires again.
 - Children are not options: adding, removing or `<Show>`-toggling `<TooltipOverlay>`, `<LegendOverlay>`,
   `<Overlay>` or annotations never recreates the chart (toggling a plugin in `plugins` does).
-- Changes are detected by identity. Hand a NEW array to update `data`; mutating the array you passed
-  is invisible. Keep option objects stable (`createMemo` / module constants) or every re-render of
-  the parent expression recreates the chart.
+- Each prop is compared on its own; options by content (arrays, plain objects), functions and other
+  objects by reference. Inline `plugins={[focusSeries()]}` / `pluginBus={createPluginBus()}` are
+  evaluated once and re-evaluated only when a signal they read changes, never when another prop does.
+- A function inside an option expression that reads a signal is new each time that signal changes,
+  so it rebuilds the chart: hoist it out (`const fmt = (u, v) => ...`).
+- `data` is detected by identity: hand a NEW array to update it; mutating the array you passed is
+  invisible.
 - The chart is created after the component mounts and settles, never synchronously during render.
   In tests, `await waitFor(...)` on `onCreate`; call `flush()` after setting a signal before
   asserting synchronously.

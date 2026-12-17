@@ -919,6 +919,23 @@ type SolidUplotPlugin<T extends Record<string, unknown> = Record<string, unknown
 
 Every prop that feeds the chart (`data`, `width`, `height` and the uPlot options) also accepts a pending async value; see [Async Data](#-async-data).
 
+#### What updates and what recreates
+
+Changes go to the live chart wherever uPlot has an API for them; a new chart is built only for changes uPlot can't apply in place.
+
+| Change                                                                                                                     | What happens                                                                                       |
+| -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `data`                                                                                                                     | `u.setData(data, resetScales)`                                                                     |
+| `width` / `height`                                                                                                         | `u.setSize(...)` (with `autoResize` off)                                                           |
+| A series' `show`                                                                                                           | `u.setSeries(i, { show })`; only series whose `show` prop changed are touched                      |
+| `onCursorMove`                                                                                                             | The new callback is used from the next move                                                        |
+| Children (`<TooltipOverlay>`, `<LegendOverlay>`, `<Overlay>`, annotations, `<LoadingOverlay>`)                             | Nothing: showing, hiding or changing them never touches the chart                                  |
+| Any other uPlot option (`series` labels and styles, `axes`, `scales`, `cursor`, ...), `plugins`, `pluginBus`, `autoResize` | A new chart (`onCreate` fires again); it keeps the x zoom unless the x scale's own options changed |
+
+- Each prop is compared on its own, and options by content: arrays and plain objects by value, functions and other objects by reference. An option re-derived with equal content keeps the chart.
+- So inline values are safe: `plugins={[focusSeries()]}`, `pluginBus={createPluginBus()}` or `axes={makeAxes()}` are evaluated once, and only re-evaluated when a signal they read changes, not when another prop does.
+- A function written inline in an option that reads a signal (`series={[{ label: name(), value: (u, v) => ... }]}`) is a new function each time that signal changes, which builds a new chart. Hoist such functions out of the expression.
+
 ### Chart UI Components
 
 ```tsx

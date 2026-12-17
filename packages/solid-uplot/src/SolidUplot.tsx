@@ -6,6 +6,7 @@ import {
   affects,
   createEffect,
   createMemo,
+  createRoot,
   createSignal,
   createUniqueId,
   DEV,
@@ -17,6 +18,7 @@ import {
   Loading,
   merge,
   omit,
+  onCleanup,
   onSettled,
   type ParentProps,
   refresh,
@@ -213,7 +215,6 @@ type ChartConfig = {
   readonly options: object;
   readonly plugins: readonly unknown[];
   readonly bus: unknown;
-  readonly onCursorMove: unknown;
   readonly autoResize: boolean | undefined;
 };
 
@@ -225,8 +226,36 @@ const sameConfig = (a: ChartConfig, b: ChartConfig) =>
   sameOption(a.options, b.options) &&
   sameItems(a.plugins, b.plugins) &&
   a.bus === b.bus &&
-  a.onCursorMove === b.onCursorMove &&
   a.autoResize === b.autoResize;
+
+/** Each series' `show` (uPlot's default is shown), index for index. */
+const visibilityOf = (series: unknown): readonly boolean[] =>
+  Array.isArray(series) ? series.map((s) => !(isPlainObject(s) && s["show"] === false)) : [];
+
+const sameVisibility = (a: readonly boolean[], b: readonly boolean[]) =>
+  a.length === b.length && a.every((show, i) => show === b[i]);
+
+/** The series with `show` left out: a visibility change alone is applied to the live chart. */
+const withoutShow = (series: unknown): unknown =>
+  Array.isArray(series)
+    ? series.map((s) => {
+        if (!isPlainObject(s) || !("show" in s)) return s;
+        const { show: _show, ...rest } = s;
+        return rest;
+      })
+    : series;
+
+/** The options with each series' `show` set to the current visibility. */
+const withVisibility = (options: uPlot.Options, visibility: readonly boolean[]): uPlot.Options => {
+  if (!Array.isArray(options.series)) return options;
+  return {
+    ...options,
+    series: options.series.map((s, i) => {
+      const show = visibility[i];
+      return show === undefined || (s?.show !== false) === show ? s : { ...s, show };
+    }),
+  };
+};
 
 /**
  * Reads a guard outside tracking, from an effect's apply phase: imperative code, not a
@@ -363,20 +392,59 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
     "plugins",
   );
 
+  // One memo per prop. A prop holding a call compiles to a getter (`plugins={[focusSeries()]}` is
+  // `get plugins() { return [focusSeries()] }`) that returns something new each time it runs. Read
+  // together, every getter would re-run whenever any one prop's signals changed, and the fresh
+  // results would recreate the chart; read apart, each re-runs only for its own signals.
+  const options = chartOptions as Record<string, unknown>;
+  const series = createMemo(() => _props.series as unknown, { name: "SolidUplot.series" });
+  // `show` is applied to the live chart (see the visibility effect): the chart's series options
+  // ignore it, so a visibility change alone keeps the chart.
+  const seriesShape = createMemo(series, {
+    equals: (a, b) => sameOption(withoutShow(a), withoutShow(b)),
+    name: "SolidUplot.option.series",
+  });
+  const optionFields = new Map<string, Accessor<unknown>>([["series", seriesShape]]);
+  // A key's memo is created on its first read, inside the config computation. It lives in this
+  // scope, made up front (an owner of its own, so the component's hydration ids don't depend on
+  // when a key is first read) and disposed with the component.
+  const [optionScope, disposeOptionScope] = createRoot((dispose) => [getOwner(), dispose] as const);
+  onCleanup(disposeOptionScope);
+  const option = (key: string) => {
+    let read = optionFields.get(key);
+    if (!read) {
+      read = runWithOwner(optionScope, () =>
+        createMemo(() => options[key], { equals: sameOption, name: `SolidUplot.option.${key}` }),
+      )!;
+      optionFields.set(key, read);
+    }
+    return read();
+  };
+  const plugins = createMemo(() => _props.plugins as readonly unknown[], {
+    equals: sameItems,
+    name: "SolidUplot.plugins",
+  });
+  // The bus plugins get, and the one useUplot().bus forwards to: one evaluation of the prop, so an
+  // inline `pluginBus={createPluginBus()}` is created once and both see the same bus.
+  const currentBus = createMemo(() => _props.pluginBus ?? ownBus, { name: "SolidUplot.bus" });
+  const autoResizeProp = createMemo(() => _props.autoResize, { name: "SolidUplot.autoResizeProp" });
+
   // Async-safe inputs (see createGuard). Everything in `config` is fixed for a chart's
   // lifetime, so a change recreates the chart; `size` and `update` go to the live chart.
   const config = createGuard(
     () => ({
-      // Spreading reads (and therefore tracks) every remaining option key.
-      options: { ...chartOptions },
-      plugins: _props.plugins,
-      bus: _props.pluginBus ?? ownBus,
-      onCursorMove: _props.onCursorMove,
-      autoResize: _props.autoResize,
+      options: Object.fromEntries(
+        Object.keys(chartOptions).map((key) => [key, option(key)]),
+      ) as object,
+      plugins: plugins(),
+      bus: currentBus(),
+      autoResize: autoResizeProp(),
     }),
     "config",
     sameConfig,
   );
+  // Each series' `show`, applied with `setSeries` instead of a new chart.
+  const visibility = createGuard(() => visibilityOf(series()), "visibility", sameVisibility);
   const size = createGuard(() => ({ width: _props.width, height: _props.height }), "size");
   const update = createGuard(
     () => ({ data: _props.data as uPlot.AlignedData, resetScales: _props.resetScales }),
@@ -534,7 +602,6 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
   };
   // A stable bus for useUplot() to hand out: it forwards to the current `pluginBus` (or the
   // chart's own), so a destructured `bus` follows a change of the prop.
-  const currentBus = createMemo(() => _props.pluginBus ?? ownBus);
   const bus: SolidUplotPluginBus<T> = {
     get data() {
       return currentBus().data;
@@ -597,6 +664,7 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
     | { readonly data: uPlot.AlignedData; readonly resetScales?: boolean }
     | undefined;
   let appliedSize: { readonly width: number; readonly height: number } | undefined;
+  let appliedVisibility: readonly boolean[] = [];
   // The zoom of the chart being replaced, read as it is destroyed; the next chart inherits it.
   let carriedZoom: XWindow | undefined;
   // The data last sent to the chart, and the data its scales were last committed for. uPlot applies
@@ -647,10 +715,9 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
           }),
         );
 
-        // Add internal cursor move plugin if callback is provided
-        if (current.onCursorMove) {
-          plugins.push(createCursorMovePlugin(current.onCursorMove));
-        }
+        // Always installed, reading the current callback on each move: swapping or adding
+        // `onCursorMove` changes what it calls, not the chart.
+        plugins.push(createCursorMovePlugin(() => untrack(() => _props.onCursorMove)));
 
         // The current size and data: a never-loaded value reads ABSENT and a refetching one keeps
         // its previous value. A rejected one throws on read; the last good value stands in.
@@ -674,9 +741,18 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
         const initialSize = getInitialSize();
         const initialData = updateNow === ABSENT ? ([] as uPlot.AlignedData) : updateNow.data;
 
+        // The series as they are shown now: `current` keeps the series a visibility change
+        // alone left it with (see seriesShape).
+        const visibilityNow = peek(visibility, (): typeof ABSENT => ABSENT);
+        const builtOptions =
+          visibilityNow === ABSENT
+            ? (current.options as uPlot.Options)
+            : withVisibility(current.options as uPlot.Options, visibilityNow);
+        appliedVisibility = visibilityOf(builtOptions.series);
+
         const instance = new uPlot(
           {
-            ...current.options,
+            ...builtOptions,
             ...initialSize,
             plugins,
           },
@@ -773,6 +849,33 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
       };
     },
     { name: "SolidUplot.autoResize" },
+  );
+
+  // A series' `show` changed: apply it to the live chart. Only series whose prop changed are
+  // touched, so a series hidden from code (a custom legend's `setSeries`) stays hidden.
+  createEffect(
+    // Reads visibility only once there is a chart: options landing before it (async) would
+    // otherwise run this twice, once for them and again when the chart they build appears.
+    () => {
+      const current = chart();
+      return current && { current, next: visibility() };
+    },
+    {
+      error: routeError,
+      effect: (value) => {
+        if (!value || value.next === ABSENT) return;
+        const { current, next } = value;
+        const previous = appliedVisibility;
+        appliedVisibility = next;
+        // Series 0 is the x values: it has no visibility.
+        for (let i = 1; i < next.length; i++) {
+          if (next[i] !== previous[i] && current.u.series[i]) {
+            current.u.setSeries(i, { show: next[i] });
+          }
+        }
+      },
+    },
+    { name: "SolidUplot.visibility" },
   );
 
   createEffect(

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { type ChartStatus, useUplot } from "../chart.tsx";
 import { LoadingOverlay } from "../LoadingOverlay.tsx";
+import { focusSeries } from "../plugins/focusSeries.ts";
 import { SolidUplot } from "../SolidUplot.tsx";
 
 const SERIES: uPlot.Series[] = [{}, { label: "A" }];
@@ -680,6 +681,41 @@ describe("<LoadingOverlay error>", () => {
           series={[{}, ...res().labels.map((label) => ({ label }))]}
           data={res().data}
           scales={{ x: { time: false } }}
+          onCreate={(u) => created.push(u)}
+        >
+          <LoadingOverlay error={(error, retry) => <ErrorView error={error} retry={retry} />}>
+            <span>loading</span>
+          </LoadingOverlay>
+        </SolidUplot>
+      );
+    };
+    const { getByTestId } = render(() => <Page />);
+    source.resolve(0, { labels: ["A"], data: D1 });
+    await waitFor(() => expect(created[0]?.data).toEqual(D1));
+
+    refetch();
+    source.reject(1, new Error("fetch failed"));
+    await waitFor(() => expect(text()).toBe("failed: fetch failed"));
+    getByTestId("retry").click();
+    await waitFor(() => expect(source.requested()).toBe(3));
+    source.resolve(2, { labels: ["A"], data: D2 });
+    await waitFor(() => expect(created[0]!.data).toEqual(D2));
+    await waitFor(() => expect(overlay()).toBeNull());
+    await wait(20);
+    expect(created).toHaveLength(1);
+  });
+
+  test("a retry keeps the chart with inline plugins too: each prop holds its own value", async () => {
+    type Response = { readonly labels: string[]; readonly data: uPlot.AlignedData };
+    const { source, memo, refetch } = createRefetchable<Response>();
+    const created: uPlot[] = [];
+    const Page = () => {
+      const res = memo();
+      return (
+        <SolidUplot
+          series={[{}, ...res().labels.map((label) => ({ label }))]}
+          data={res().data}
+          plugins={[focusSeries()]}
           onCreate={(u) => created.push(u)}
         >
           <LoadingOverlay error={(error, retry) => <ErrorView error={error} retry={retry} />}>
