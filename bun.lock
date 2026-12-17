@@ -62,6 +62,7 @@
       "version": "0.0.3",
       "dependencies": {
         "@dschz/solid-uplot": "workspace:*",
+        "@solid-primitives/event-listener": "3.0.0",
         "@solid-primitives/resize-observer": "4.1.2",
         "@solidjs/router": "2.0.1",
         "@solidjs/web": "2.0.5",
@@ -79,7 +80,7 @@
     },
     "packages/solid-uplot": {
       "name": "@dschz/solid-uplot",
-      "version": "1.2.1",
+      "version": "1.4.1",
       "devDependencies": {
         "@dschz/tsconfig": "workspace:*",
         "@napi-rs/canvas": "1.2.1",
@@ -356,7 +357,7 @@
 
     "@solid-primitives/static-store": ["@solid-primitives/static-store@1.0.1", "", { "dependencies": { "@solid-primitives/utils": "^7.1.0" }, "peerDependencies": { "@solidjs/web": "^2.0.0", "solid-js": "^2.0.0" } }, "sha512-LekDI48QrAL75TnuVJoFcKFFPMo1/CHihE8nbPdwOm2zzStKyfVFZdb7p+t/x/pwpfeqz6f6nuIq2Vob0dzdfg=="],
 
-    "@solid-primitives/utils": ["@solid-primitives/utils@7.1.0", "", { "peerDependencies": { "@solidjs/web": "^2.0.0", "solid-js": "^2.0.0" } }, "sha512-bAO25x1gex6vdH7mnL5WKqCYFnzSVWIrvglF7xH2As2C6NvWk2rfMwuw7Fv1bEGQWVE95s1GujPZ70E60Ek9sg=="],
+    "@solid-primitives/utils": ["@solid-primitives/utils@7.0.1", "", { "peerDependencies": { "@solidjs/web": "^2.0.0", "solid-js": "^2.0.0" } }, "sha512-g5gcdsAF/lI2Pa/U+Hrj4FzE2CUCQiu7QCFcNrmX8jAPJvf8qOOYEA3DjcHHUCcIW2HSo9T5MEXkfYdZ9m5J4w=="],
 
     "@solidjs/compiler": ["@solidjs/compiler@2.0.2", "", { "optionalDependencies": { "@solidjs/compiler-darwin-arm64": "2.0.2", "@solidjs/compiler-darwin-x64": "2.0.2", "@solidjs/compiler-linux-arm64-gnu": "2.0.2", "@solidjs/compiler-linux-x64-gnu": "2.0.2", "@solidjs/compiler-wasm32-wasi": "2.0.2", "@solidjs/compiler-win32-x64-msvc": "2.0.2" } }, "sha512-z7ZlbBQaCeNt4wt12xLS86pdgwet2QwAjyB/+enhDkPL2LUF4jWt7Q8NIlLkXVxm6RJWvZRL5hwcVmrH6JZhZA=="],
 
@@ -852,9 +853,9 @@
 
     "@eslint-community/eslint-utils/eslint-visitor-keys": ["eslint-visitor-keys@3.4.3", "", {}, "sha512-wpc+LXeiyiisxPlEkUzU6svyS1frIO3Mgxj1fdy7Pm8Ygzguax2N3Fa/D/ag1WqbOprdI+uY6wMUl8/a2G+iag=="],
 
-    "@solid-primitives/event-listener/@solid-primitives/utils": ["@solid-primitives/utils@7.0.1", "", { "peerDependencies": { "@solidjs/web": "^2.0.0", "solid-js": "^2.0.0" } }, "sha512-g5gcdsAF/lI2Pa/U+Hrj4FzE2CUCQiu7QCFcNrmX8jAPJvf8qOOYEA3DjcHHUCcIW2HSo9T5MEXkfYdZ9m5J4w=="],
+    "@solid-primitives/resize-observer/@solid-primitives/utils": ["@solid-primitives/utils@7.1.0", "", { "peerDependencies": { "@solidjs/web": "^2.0.0", "solid-js": "^2.0.0" } }, "sha512-bAO25x1gex6vdH7mnL5WKqCYFnzSVWIrvglF7xH2As2C6NvWk2rfMwuw7Fv1bEGQWVE95s1GujPZ70E60Ek9sg=="],
 
-    "@solid-primitives/rootless/@solid-primitives/utils": ["@solid-primitives/utils@7.0.1", "", { "peerDependencies": { "@solidjs/web": "^2.0.0", "solid-js": "^2.0.0" } }, "sha512-g5gcdsAF/lI2Pa/U+Hrj4FzE2CUCQiu7QCFcNrmX8jAPJvf8qOOYEA3DjcHHUCcIW2HSo9T5MEXkfYdZ9m5J4w=="],
+    "@solid-primitives/static-store/@solid-primitives/utils": ["@solid-primitives/utils@7.1.0", "", { "peerDependencies": { "@solidjs/web": "^2.0.0", "solid-js": "^2.0.0" } }, "sha512-bAO25x1gex6vdH7mnL5WKqCYFnzSVWIrvglF7xH2As2C6NvWk2rfMwuw7Fv1bEGQWVE95s1GujPZ70E60Ek9sg=="],
 
     "@tailwindcss/node/magic-string": ["magic-string@1.4.5", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.6.0" } }, "sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w=="],
 

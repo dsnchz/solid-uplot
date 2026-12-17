@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@dschz/solid-uplot": "workspace:*",
+    "@solid-primitives/event-listener": "3.0.0",
     "@solid-primitives/resize-observer": "4.1.2",
     "@solidjs/router": "2.0.1",
     "@solidjs/web": "2.0.5",

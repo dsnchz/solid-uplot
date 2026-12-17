@@ -61,7 +61,8 @@ const navItems: NavItem[] = [
 ];
 
 export const Sidebar: Component = () => {
-  const [isCollapsed, setIsCollapsed] = createSignal(false);
+  // Collapsed on phones, where the full sidebar would leave the page ~130px.
+  const [isCollapsed, setIsCollapsed] = createSignal(window.innerWidth < 768);
 
   return (
     <aside
