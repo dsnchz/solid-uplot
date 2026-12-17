@@ -1,5 +1,11 @@
 # @dschz/solid-uplot
 
+## 1.4.1
+
+### Patch Changes
+
+- Docs: the README links the live playground at https://dsnchz.github.io/solid-uplot/, deployed from `main`.
+
 ## 1.4.0
 
 ### Minor Changes
