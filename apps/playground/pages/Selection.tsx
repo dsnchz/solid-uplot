@@ -62,21 +62,23 @@ const SelectionSummary: Component = () => {
   };
 
   return (
-    <Show when={stats()}>
-      {(s) => (
+    // Gated on selection() itself, read through the Show accessor: children never read a cleared
+    // selection, even when a zoom and a clear land in the same update.
+    <Show when={selection()}>
+      {(current) => (
         <div
           class="absolute top-2 rounded-md border border-gray-200 bg-white/95 px-3 py-2 text-xs shadow"
           style={{
-            left: `${Math.min(selection()!.left + selection()!.width + 8, 520)}px`,
+            left: `${Math.min(current().left + current().width + 8, 520)}px`,
             "pointer-events": "auto",
           }}
         >
           <div class="font-semibold text-gray-800">
-            {s().count} points{selection()!.dragging ? "…" : ""}
+            {stats()?.count ?? 0} points{current().dragging ? "…" : ""}
           </div>
-          <div class="text-gray-600">avg {s().avg.toFixed(1)} ms</div>
-          <div class="text-gray-600">max {s().max.toFixed(1)} ms</div>
-          <Show when={!selection()!.dragging}>
+          <div class="text-gray-600">avg {stats()?.avg.toFixed(1) ?? "--"} ms</div>
+          <div class="text-gray-600">max {stats()?.max.toFixed(1) ?? "--"} ms</div>
+          <Show when={!current().dragging}>
             <div class="mt-2 flex gap-2">
               <button
                 class="rounded bg-blue-600 px-2 py-1 text-white hover:bg-blue-700"
