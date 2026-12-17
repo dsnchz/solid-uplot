@@ -10,18 +10,21 @@ export type OnCursorMoveParams = {
 };
 
 /**
- * Internal plugin factory for cursor move detection
+ * Internal plugin factory for cursor move detection. Takes the callback as a getter, read on each
+ * move, so the callback can change without a new chart; with none, a move costs one call.
  * @internal
  */
 export const createCursorMovePlugin = (
-  onCursorMove: (params: OnCursorMoveParams) => void,
+  onCursorMove: () => ((params: OnCursorMoveParams) => void) | undefined,
 ): uPlot.Plugin => {
   return {
     hooks: {
       setCursor: (u: uPlot) => {
+        const callback = onCursorMove();
+        if (!callback) return;
         const cursor = getCursorData(u);
         if (!cursor) return;
-        onCursorMove?.({ u, cursor, seriesData: getSeriesData(u) });
+        callback({ u, cursor, seriesData: getSeriesData(u) });
       },
     },
   };
