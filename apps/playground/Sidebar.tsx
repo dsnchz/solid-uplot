@@ -30,6 +30,9 @@ const navItems: NavItem[] = [
   },
 ];
 
+/** An app path under the deployed base: "/solid-uplot/streaming" on GitHub Pages. */
+const withBase = (path: string) => import.meta.env.BASE_URL + path.slice(1);
+
 export const Sidebar: Component = () => {
   const [isCollapsed, setIsCollapsed] = createSignal(false);
 
@@ -60,7 +63,7 @@ export const Sidebar: Component = () => {
             </button>
           ) : (
             <>
-              <a href="/" class="text-xl font-bold text-gray-900">
+              <a href={withBase("/")} class="text-xl font-bold text-gray-900">
                 SolidUplot
               </a>
               <button
@@ -88,7 +91,7 @@ export const Sidebar: Component = () => {
               {(item) => (
                 <li>
                   <a
-                    href={item.href}
+                    href={withBase(item.href)}
                     class={[
                       "group flex items-center rounded-md text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 data-active:bg-blue-50 data-active:text-blue-700 data-active:hover:bg-blue-50 data-active:hover:text-blue-700",
                       isCollapsed() ? "px-2 py-2 justify-center" : "px-3 py-2",

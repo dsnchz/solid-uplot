@@ -18,6 +18,8 @@ import { TooltipDialogPage } from "./pages/TooltipDialog";
 import { Sidebar } from "./Sidebar";
 
 const Router = createRouter({
+  // "/solid-uplot" on GitHub Pages, "" in dev
+  base: import.meta.env.BASE_URL.replace(/\/$/, ""),
   routes: [
     { path: "/", component: Home },
     { path: "/examples", component: Examples },

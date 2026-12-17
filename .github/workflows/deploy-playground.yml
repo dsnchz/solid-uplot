@@ -1,0 +1,56 @@
+name: Deploy playground to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/playground/**"
+      - "packages/solid-uplot/src/**"
+      - "packages/solid-uplot/package.json"
+      - "bun.lock"
+      - ".github/workflows/deploy-playground.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+      # The playground uses the workspace package, so it shows the library as it is on main.
+      - name: Build Library
+        run: bun run build
+      - name: Build Playground
+        working-directory: apps/playground
+        # 404.html serves the app for deep links such as /solid-uplot/selection
+        run: |
+          bun run build
+          cp dist/index.html dist/404.html
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: apps/playground/dist
+      - id: deployment
+        uses: actions/deploy-pages@v5
