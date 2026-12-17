@@ -31,6 +31,12 @@ export {
   type LegendOverlayProps,
 } from "./LegendOverlay.tsx";
 export { LoadingOverlay, type LoadingOverlayProps } from "./LoadingOverlay.tsx";
+export type {
+  SelectionData,
+  SelectionPluginMessage,
+  SelectionPluginMessageBus,
+  SelectionRange,
+} from "./selection.ts";
 export {
   type ChildrenPlacement,
   type OnCreateMeta,

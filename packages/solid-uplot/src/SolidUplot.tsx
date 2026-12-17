@@ -43,6 +43,7 @@ import {
 } from "./createPluginBus.ts";
 import { createCursorPlugin } from "./cursor.ts";
 import { createCursorMovePlugin, type OnCursorMoveParams } from "./eventPlugins.ts";
+import { clearSelection, createSelectionPlugin } from "./selection.ts";
 import { getSeriesData, type SeriesDatum } from "./utils/getSeriesData.ts";
 
 /** Placement options for children components relative to the chart */
@@ -629,6 +630,11 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
     pos,
     bus: bus as SolidUplotPluginBus,
     cursor: () => bus.data.cursor.state[uplot().root.id],
+    selection: () => bus.data.selection.state[uplot().root.id],
+    clearSelection: () => {
+      const instance = untrack(chart)?.u;
+      if (instance) clearSelection(instance);
+    },
     status,
   };
   const internals = {
@@ -700,6 +706,7 @@ export const SolidUplot = <T extends VoidStruct = VoidStruct>(
         // `bus.data.cursor` — including during the same uPlot hook cascade.
         const plugins: uPlot.Plugin[] = [
           createCursorPlugin(current.bus),
+          createSelectionPlugin(current.bus),
           ...current.plugins.map((plugin) =>
             typeof plugin === "function" ? plugin({ bus: current.bus, owner }) : plugin,
           ),

@@ -15,6 +15,7 @@ const navItems: NavItem[] = [
   { href: "/streaming", label: "Streaming", description: "Real-time data updates" },
   { href: "/multi-plot", label: "Multi Plot", description: "Multiple synchronized charts" },
   { href: "/overlays", label: "Overlays", description: "Data-positioned UI (prototype)" },
+  { href: "/selection", label: "Selection", description: "Drag-select as state" },
   { href: "/async-data", label: "Async Data", description: "Loading overlay, refetches" },
   {
     href: "/children-placement",
@@ -165,6 +166,16 @@ export const Sidebar: Component = () => {
                             stroke-linejoin="round"
                             stroke-width="2"
                             d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"
+                          />
+                        </svg>
+                      )}
+                      {item.href === "/selection" && (
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M4 6h2M4 18h2M18 6h2M18 18h2M9 6h6M9 18h6M4 9v6M20 9v6"
                           />
                         </svg>
                       )}

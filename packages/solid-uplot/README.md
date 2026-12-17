@@ -124,7 +124,7 @@ import type {
 
 ### `@dschz/solid-uplot/plugins`
 
-**Cursor tracking is built in.** Cursor position is the core primitive every chart plugin builds on, so `SolidUplot` installs it on every chart, ahead of all other plugins. Every plugin — built in or your own — can read `bus.data.cursor` (see [Built-in Cursor Tracking](#built-in-cursor-tracking)). There is no plugin to add; its message types (`CursorPluginMessage`, `CursorPluginMessageBus`) are exported from `@dschz/solid-uplot`.
+**Cursor tracking is built in.** Cursor position is the core primitive every chart plugin builds on, so `SolidUplot` installs it on every chart, ahead of all other plugins. Every plugin — built in or your own — can read `bus.data.cursor` (see [Built-in Cursor Tracking](#built-in-cursor-tracking)). There is no plugin to add; its message types (`CursorPluginMessage`, `CursorPluginMessageBus`) are exported from `@dschz/solid-uplot`. Selection tracking is built in the same way (`bus.data.selection`, read with [`selection()`](#selection)); its types (`SelectionData`, `SelectionRange`, `SelectionPluginMessage`, `SelectionPluginMessageBus`) are exported too.
 
 This export path provides three plugins:
 
@@ -273,21 +273,23 @@ Tooltips, legends and annotations are JSX children of `<SolidUplot>`. They read 
 ### `useUplot()`
 
 ```tsx
-const { u, data, pos, bus, cursor, status } = useUplot();
+const { u, data, pos, bus, cursor, selection, clearSelection, status } = useUplot();
 ```
 
-| Property   | What it is                                                                                                                                                       | Reactive?                                                                                                                                                                                                                 |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `u()`      | The current uPlot instance                                                                                                                                       | The accessor changes when the chart is created or recreated. The instance itself is **not** reactive: uPlot mutates it internally, so reading `u().data` or `u().scales` in a computation does not re-run it on a change. |
-| `data()`   | The chart's data (`u().data`)                                                                                                                                    | Re-runs on every uPlot `setData`, including in-place updates that pass the same arrays. Not on cursor moves.                                                                                                              |
-| `pos`      | Data-to-pixel positions: `pos.x(value)`, `pos.y(value, scaleKey?)`, `pos.width`, `pos.height`, `pos.scale(key)` (CSS pixels relative to the plotting area)       | Re-run on zoom and resize. Not on cursor moves.                                                                                                                                                                           |
-| `bus`      | The plugin bus: cursor state, focus, your plugins' messages                                                                                                      | A reactive store, updated field by field.                                                                                                                                                                                 |
-| `cursor()` | This chart's cursor (`idx`, `xValue`, `position`), or `undefined` while the pointer is not over a data point. Shorthand for `bus.data.cursor.state[u().root.id]` | Re-runs as the cursor moves. Waits for the chart, like `u()`.                                                                                                                                                             |
-| `status()` | Where the chart's async inputs stand: `"loading"`, `"updating"`, `"error"` or `"ready"` (see [Loading overlay](#loading-overlay))                                | Re-runs when that changes. Never waits.                                                                                                                                                                                   |
+| Property           | What it is                                                                                                                                                          | Reactive?                                                                                                                                                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `u()`              | The current uPlot instance                                                                                                                                          | The accessor changes when the chart is created or recreated. The instance itself is **not** reactive: uPlot mutates it internally, so reading `u().data` or `u().scales` in a computation does not re-run it on a change. |
+| `data()`           | The chart's data (`u().data`)                                                                                                                                       | Re-runs on every uPlot `setData`, including in-place updates that pass the same arrays. Not on cursor moves.                                                                                                              |
+| `pos`              | Data-to-pixel positions: `pos.x(value)`, `pos.y(value, scaleKey?)`, `pos.width`, `pos.height`, `pos.scale(key)` (CSS pixels relative to the plotting area)          | Re-run on zoom and resize. Not on cursor moves.                                                                                                                                                                           |
+| `bus`              | The plugin bus: cursor state, focus, your plugins' messages                                                                                                         | A reactive store, updated field by field.                                                                                                                                                                                 |
+| `cursor()`         | This chart's cursor (`idx`, `xValue`, `position`), or `undefined` while the pointer is not over a data point. Shorthand for `bus.data.cursor.state[u().root.id]`    | Re-runs as the cursor moves. Waits for the chart, like `u()`.                                                                                                                                                             |
+| `selection()`      | This chart's drag-select rectangle: `x` (and `y` per scale) in data values, its pixels, and `dragging`; `undefined` when there is none. See [Selection](#selection) | Re-runs while dragging, on release, and when a resize or zoom moves the rectangle. Waits for the chart, like `u()`.                                                                                                       |
+| `clearSelection()` | Clears the selection: the drawn rectangle and `selection()`                                                                                                         | A function; a no-op before the chart exists.                                                                                                                                                                              |
+| `status()`         | Where the chart's async inputs stand: `"loading"`, `"updating"`, `"error"` or `"ready"` (see [Loading overlay](#loading-overlay))                                   | Re-runs when that changes. Never waits.                                                                                                                                                                                   |
 
 Destructure once: every property stays correct for the component's lifetime, including when the chart is recreated. `useUplot()` works anywhere inside `<SolidUplot>` and throws outside it.
 
-**Before the chart exists.** uPlot is created after the first render, in the browser. Reads of `u()`, `data()`, `pos` and `cursor()` wait for it, the Solid 2 way: the nearest `<Loading>` shows its fallback meanwhile. `bus` and `status()` never wait.
+**Before the chart exists.** uPlot is created after the first render, in the browser. Reads of `u()`, `data()`, `pos`, `cursor()` and `selection()` wait for it, the Solid 2 way: the nearest `<Loading>` shows its fallback meanwhile. `bus` and `status()` never wait.
 
 ```tsx
 import { Loading } from "solid-js";
@@ -506,6 +508,60 @@ import { Overlay, SolidUplot } from "@dschz/solid-uplot";
 - The layer covers exactly the plotting area and clips to it. `layer="under"` draws behind the series.
 - It ignores the pointer. Give an element `pointer-events: auto` to make it clickable. Pressing or dragging on it never starts uPlot's drag-to-zoom: uPlot only starts one from the plotting area itself.
 - Set styles as objects (`style={{ left: ... }}`), not strings: a string rewrites the element's whole style on every zoom.
+
+### Selection
+
+`selection()` is uPlot's drag-select rectangle as state. By default a drag zooms, and the rectangle only exists while you drag. With `cursor={{ drag: { setScale: false } }}` a drag selects instead, and your app decides what the selection does: filter a table, show a summary, zoom on a button.
+
+```tsx
+import { Show } from "solid-js";
+import { Overlay, SolidUplot, useUplot } from "@dschz/solid-uplot";
+
+const SelectionSummary = () => {
+  const { u, data, selection, clearSelection } = useUplot();
+  const count = () => {
+    const current = selection();
+    if (!current) return 0;
+    return data()[0].filter((x) => x >= current.x.min && x <= current.x.max).length;
+  };
+  const zoomIn = () => {
+    const current = selection();
+    if (!current) return;
+    u().setScale("x", { min: current.x.min, max: current.x.max });
+    clearSelection();
+  };
+  return (
+    <Show when={selection()}>
+      {(current) => (
+        <div
+          style={{
+            position: "absolute",
+            left: `${current().left + current().width}px`,
+            "pointer-events": "auto",
+          }}
+        >
+          {count()} points
+          <Show when={!current().dragging}>
+            <button onClick={zoomIn}>Zoom in</button>
+          </Show>
+        </div>
+      )}
+    </Show>
+  );
+};
+
+<SolidUplot data={data} series={series} cursor={{ drag: { setScale: false } }}>
+  <Overlay>
+    <SelectionSummary />
+  </Overlay>
+</SolidUplot>;
+```
+
+- `x` is the selected range in data values (`{ min, max }`); with `cursor.drag.y`, `y` holds a range per y scale. `left`, `top`, `width` and `height` are the rectangle in CSS pixels, relative to the plotting area. `dragging` is true until the button is released.
+- The data range is what counts: after a resize or a zoom, the rectangle is drawn again over the same values.
+- It clears on double-click (uPlot's zoom reset) and with `clearSelection()`. A drag that zooms leaves none behind.
+- It lives on the bus as `bus.data.selection.state[chartId]`, next to the cursor, so components outside the chart can read it from a shared `pluginBus`.
+- Hovering without a drag costs nothing.
 
 ## ⏳ Async Data
 

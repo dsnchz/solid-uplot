@@ -3,6 +3,7 @@ import { type Accessor, createContext, Loading, untrack, useContext } from "soli
 import uPlot from "uplot";
 
 import type { SolidUplotPluginBus, VoidStruct } from "./createPluginBus.ts";
+import type { SelectionData } from "./selection.ts";
 import type { CursorData } from "./utils/getCursorData.ts";
 
 /**
@@ -72,6 +73,19 @@ export type UplotContext<T extends VoidStruct = VoidStruct> = {
    */
   readonly cursor: Accessor<CursorData | undefined>;
   /**
+   * This chart's drag-select rectangle: its x range (and y ranges with `cursor.drag.y`) in data
+   * values, its pixels, and whether the pointer is still down. `undefined` while there is none.
+   * A shorthand for `bus.data.selection.state[u().root.id]`; reads wait for the chart, like `u()`.
+   *
+   * By default a drag zooms and uPlot then hides the rectangle, so this holds a value only while
+   * dragging. Pass `cursor={{ drag: { setScale: false } }}` to keep the selection instead of
+   * zooming. It follows resizes and zooms (the data ranges stay; the rectangle moves with them),
+   * and clears on double-click or `clearSelection()`.
+   */
+  readonly selection: Accessor<SelectionData | undefined>;
+  /** Clears this chart's selection: the drawn rectangle and `selection()`. A no-op before the chart exists. */
+  readonly clearSelection: () => void;
+  /**
    * Where the chart's async inputs stand: `"loading"`, `"updating"` or `"ready"` (see
    * {@link ChartStatus}). Available at once, like `bus`: it never waits for the chart.
    */
@@ -109,7 +123,7 @@ export const ChartInternalsContext = createContext<ChartInternals>();
  * The chart of the nearest enclosing `<SolidUplot>`:
  *
  * ```tsx
- * const { u, data, pos, bus, cursor, status } = useUplot();
+ * const { u, data, pos, bus, cursor, selection, clearSelection, status } = useUplot();
  * ```
  *
  * `u()`, `data()` and `pos` reads wait for the chart (Solid 2's async model): until uPlot exists,
