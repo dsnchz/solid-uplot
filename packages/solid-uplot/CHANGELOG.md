@@ -1,5 +1,25 @@
 # @dschz/solid-uplot
 
+## 1.4.0
+
+### Minor Changes
+
+- 32c0f04: Fewer chart recreations:
+
+  - **Fix:** a prop written with a call (`plugins={[focusSeries()]}`, `pluginBus={createPluginBus()}`, `axes={makeAxes()}`) was re-evaluated whenever any other option changed, for example on an async refetch of `series`. Its new result rebuilt the chart even when nothing had changed, and an inline `pluginBus` lost its state. Each prop is now read and compared on its own.
+  - **Fix:** an inline `pluginBus` gave the plugins and `useUplot().bus` two different buses. They now share one.
+  - **In place:** a series' `show` change calls `u.setSeries(i, { show })` instead of building a new chart. Only series whose `show` prop changed are touched.
+  - **In place:** changing `onCursorMove` takes effect from the next move, with no new chart.
+
+- 4883281: `useUplot().selection()`: uPlot's drag-select rectangle as reactive state (#11).
+
+  - **Built-in tracking:** like the cursor, every chart tracks its selection and publishes it on the bus as `bus.data.selection.state[chartId]`. It holds `{ dragging, x: { min, max }, y?, left, top, width, height }`, and components outside the chart can read it.
+  - **Zoom or select:** by default a drag zooms, and the selection exists only while you drag. With `cursor={{ drag: { setScale: false } }}`, a drag selects instead and the app decides what it does.
+  - **Data first:** the data range is the source of truth. A resize or zoom redraws the rectangle over the same values.
+  - **Clearing:** it clears on double-click and with `useUplot().clearSelection()`.
+  - **Cost:** hovering without a drag costs nothing.
+  - **New types:** `SelectionData`, `SelectionRange`, `SelectionPluginMessage`, `SelectionPluginMessageBus`.
+
 ## 1.3.1
 
 ### Patch Changes
