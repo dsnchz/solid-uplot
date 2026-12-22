@@ -13,6 +13,7 @@ export default defineConfig(({ command }) => ({
     target: "esnext",
   },
   resolve: {
-    conditions: ["development", "browser"],
+    // Solid's development build, with its diagnostics, for development only.
+    conditions: command === "build" ? ["browser"] : ["development", "browser"],
   },
 }));
