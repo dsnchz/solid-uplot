@@ -14,7 +14,9 @@
 
 > 💹 SolidJS wrapper for [uPlot](https://github.com/leeoniya/uPlot) — an ultra-fast, small footprint charting library for time-series data.
 
-**[Open the live playground →](https://dsnchz.github.io/solid-uplot/)**
+[![A live latency chart made with solid-uplot](https://raw.githubusercontent.com/dsnchz/solid-uplot/HEAD/assets/solid-uplot-playground.png)](https://dsnchz.github.io/solid-uplot/)
+
+**[Try it live](https://dsnchz.github.io/solid-uplot/)**
 
 ## ✨ Features
 
